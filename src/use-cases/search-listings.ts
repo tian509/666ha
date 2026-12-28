@@ -1,9 +1,20 @@
 import type { DataSource } from 'typeorm';
+import {
+  escapeLikePattern,
+  pageOffset,
+  resolveVisibleStatuses,
+  type ListingStatusFilter,
+} from '../domain/query';
 import { Listing } from '../entities/Listing';
 import { buildListingViews, type ListingView } from './listing-view';
 
 export interface SearchListingsOptions {
   actor?: { id: number; role: string } | null;
+  q?: string;
+  category?: string;
+  status?: ListingStatusFilter;
+  page?: number;
+  pageSize?: number;
 }
 
 export interface SearchListingsResult {
@@ -16,18 +27,44 @@ export interface SearchListingsResult {
 
 export async function searchListings(
   ds: DataSource,
-  _options: SearchListingsOptions = {},
+  options: SearchListingsOptions = {},
 ): Promise<SearchListingsResult> {
-  const listings = await ds.getRepository(Listing).find({
-    where: { status: 'available' },
-    order: { createdAt: 'DESC', id: 'DESC' },
-  });
-  const items = await buildListingViews(ds, listings);
+  const page = options.page ?? 1;
+  const pageSize = options.pageSize ?? 10;
+  const statuses = resolveVisibleStatuses(
+    options.status ?? 'available',
+    options.actor?.role ?? 'student',
+  );
+
+  const qb = ds
+    .getRepository(Listing)
+    .createQueryBuilder('listing')
+    .where('listing.status IN (:...statuses)', { statuses });
+
+  if (options.q) {
+    const pattern = `%${escapeLikePattern(options.q)}%`;
+    qb.andWhere(
+      "(listing.title LIKE :pattern ESCAPE '\\' OR listing.description LIKE :pattern ESCAPE '\\')",
+      { pattern },
+    );
+  }
+  if (options.category) {
+    qb.andWhere('listing.category = :category', { category: options.category });
+  }
+
+  const total = await qb.getCount();
+  const rows = await qb
+    .orderBy('listing.createdAt', 'DESC')
+    .addOrderBy('listing.id', 'DESC')
+    .skip(pageOffset(page, pageSize))
+    .take(pageSize)
+    .getMany();
+  const items = await buildListingViews(ds, rows);
   return {
     items,
-    total: items.length,
-    page: 1,
-    pageSize: 10,
-    totalPages: Math.ceil(items.length / 10),
+    total,
+    page,
+    pageSize,
+    totalPages: Math.ceil(total / pageSize),
   };
 }

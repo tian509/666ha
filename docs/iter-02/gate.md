@@ -22,7 +22,7 @@
 - **When**：以 `q=钢琴&page=1` 请求 `GET /api/listings`
 - **Then**：返回 200；`items=[]`、`total=0`、`totalPages=0`，不返回错误
 - **级别**：L2
-- **测试**：`tests/listing-browse.test.ts:65`
+- **测试**：`tests/listing-browse.test.ts:76`
 
 #### AC-2.3　末页与越界页
 - **类型**：边界
@@ -30,7 +30,7 @@
 - **When**：以 `category=教材书籍&pageSize=10` 依次请求 `page=1`、`page=2`、`page=3`
 - **Then**：第 1 页 10 条；第 2 页仅 1 条、与第 1 页无重复且 `total=11`、`totalPages=2`；第 3 页 `items=[]` 且 `total=11`
 - **级别**：L3
-- **测试**：`tests/listing-browse.test.ts:87`
+- **测试**：`tests/listing-browse.test.ts:92`
 
 ### A2 本轮不做什么
 
@@ -78,4 +78,4 @@
 
 <!-- gate-approval: 由 /approve 命令写入，学生勿手动编辑 -->
 
-<!-- gate-approval v1 h:e9f7b0d11b1955c1 t:2026-12-28 09:02 by:陈野 -->
+<!-- gate-approval v1 h:77ced47757644776 t:2026-12-28 09:04 by:陈野 -->
