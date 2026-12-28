@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import Fastify from 'fastify';
 import type { DataSource } from 'typeorm';
 import { z } from 'zod';
@@ -71,6 +73,8 @@ export async function createApp(database = ':memory:') {
     return reply.status(500).send({ error: 'INTERNAL_ERROR', message: '服务器内部错误' });
   });
 
+  const indexHtml = readFileSync(resolve(process.cwd(), 'public/index.html'), 'utf-8');
+  app.get('/', async (_request, reply) => reply.type('text/html; charset=utf-8').send(indexHtml));
   app.get('/api/health', async () => ({ ok: true }));
   app.get('/api/users', async () => ({ items: await listUsers(ds) }));
 
