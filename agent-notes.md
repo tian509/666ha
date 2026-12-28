@@ -28,6 +28,12 @@
 2. **它错在哪**：它第一版 `confirmListing` 只查 `status:'reserved'` 不校验 `buyerId`，对周宁的确认会一路走到条件更新返回 409 `INVALID_STATE`，而不是 AC-4.2 要求的 403 `NOT_BUYER`；`canConfirm` 判断顺序也把状态和买家对调过，导致非买家在已预约商品上拿到的错误码不稳定。
 3. **我怎么发现的**：跑 `pnpm vitest run tests/listing-confirm-remove.test.ts` 时 AC-4.2 报 `expected 409 to be 403`，对照闸门 A1 的“仅预约买家可确认”把 `canConfirm` 改为先状态后买家、条件更新补上 `buyerId: actor.id`，并在 `docs/iter-04/evidence.md` §3 记下“两道闸分工”。
 
+### 第 5 轮
+
+1. **我让 agent 做了什么**：按 AC-5.1–AC-5.3 先写 `tests/listing-cancel-lifecycle.test.ts`（含文件库重启流程与临时目录清理），再实现 `canCancel`、`cancel-listing.ts` 与 `POST /api/listings/:id/cancel`，并补 `tests/unit/cancel-rules.test.ts`。
+2. **它错在哪**：AC-5.2 与 AC-5.3 写出来就是绿的（前轮已实现的能力），AI 没有先提醒“这两条没有自然红”就想直接标红绿；另外它在变异验证里对闸门 A3 的预测（移除确认状态判断 AC-5.2 应红）照单全收，实际因条件更新兜底接口仍绿。
+3. **我怎么发现的**：跑新测试文件只见 AC-5.1 报 404 红、其余两条绿，于是对照 `docs/iter-05/gate.md` 自查，改用 `red waived` 如实登记并做 4 组变异；记录 1 条 W3 提示与 A3 偏差，写入 `docs/iter-05/evidence.md` §1、§4、§5。
+
 
 ## 陈野
 
@@ -54,4 +60,10 @@
 1. **我让 agent 做了什么**：复核 AC-4.3 管理员下架与学生越权下架的断言，要求补“管理员 `status=all` 能看到 `removed`”“林晓自行下架后第二条仍为 available”，并用变异验证 `canRemove` 的 `role==='admin'` 判断。
 2. **它错在哪**：`removeListing` 的条件更新写了 `status: In(['available','reserved'])`，但接口层 `canRemove` 已经先做状态判断，把条件删掉现有三条 AC 仍然全绿（变异存活）；另外它一度把学生自行下架只断言状态码，没有断言错误码与第二条状态。
 3. **我怎么发现的**：手动取反 `canRemove` 的 `actor.role !== 'admin'` 后跑测试看到 AC-4.3 报 `expected 403 to be 200`；删除条件更新状态过滤时测试仍绿，于是把该点如实记入 `docs/iter-04/evidence.md` §5 与 `peer-review.md` 对抗条目，转第 5 轮补 sold 状态守卫。
+
+### 第 5 轮
+
+1. **我让 agent 做了什么**：复核 AC-5.1 取消后的三个空值断言（buyerId、buyerName、reservedAt）与重新预约，复核 AC-5.2 下架后保留 buyerId=2 且 soldAt=null；用变异 3 检验“漏清 buyerId”与变异 4 检验状态判断。
+2. **它错在哪**：`cancelListing` 条件更新里同时写 `status:'available', buyerId:null, reservedAt:null`，删掉 `buyerId:null` 后 AC-5.1 变红是对的；但移除 `canConfirm` 的状态判断时它一开始以为 AC-5.2 会红，实际接口因 `WHERE status='reserved'` 未命中仍返回 409，只有单测红。
+3. **我怎么发现的**：看到变异 4 下 `Tests 1 failed | 37 passed` 且失败的是 `confirm-remove-rules.test.ts`，核对 `src/use-cases/confirm-listing.ts:22` 的 `updated.affected === 0` 分支后确认是两道闸冗余，按事实记录，不修改已签字的闸门，并写入 `docs/iter-05/peer-review.md` 对抗条目。
 
