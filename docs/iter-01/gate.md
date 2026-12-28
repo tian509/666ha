@@ -14,7 +14,7 @@
 - **When**：以 `x-user-id: 1` 提交 `POST /api/listings`，体为 `{"title":"高等数学第七版教材","description":"仅第一章有少量笔记，附赠习题册","price":25.5,"category":"教材书籍","condition":"九成新"}`
 - **Then**：返回 201；响应体 `status=available`、`sellerId=1`、`priceCents=2550`、`buyerId=null`、`sellerName=林晓`；随后 `GET /api/listings` 的 `total=1` 且包含该标题
 - **级别**：L2
-- **测试**：`tests/listing-create.test.ts:25`
+- **测试**：`tests/listing-create.test.ts:33`
 
 #### AC-1.2　非法价格与空标题被拒
 - **类型**：异常
@@ -22,7 +22,7 @@
 - **When**：以 `x-user-id: 1` 提交 `POST /api/listings`，标题为 `"   "`、价格为 `-1`，其余字段合法
 - **Then**：返回 422；响应体 `error=VALIDATION_ERROR` 且 `issues` 非空；随后 `GET /api/listings` 的 `total=0`
 - **级别**：L3
-- **测试**：`tests/listing-create.test.ts:48`
+- **测试**：`tests/listing-create.test.ts:53`
 
 #### AC-1.3　在售配额边界
 - **类型**：边界
@@ -30,7 +30,7 @@
 - **When**：林晓先提交第 5 条合法闲置，再提交第 6 条合法闲置
 - **Then**：第 5 条返回 201、`GET /api/listings` 的 `total=5`；第 6 条返回 409、`error=LISTING_QUOTA_EXCEEDED` 且 `message` 含“5 条”，`total` 仍为 5
 - **级别**：L3
-- **测试**：`tests/listing-create.test.ts:62`
+- **测试**：`tests/listing-create.test.ts:65`
 
 ### A2 本轮不做什么
 
@@ -79,4 +79,4 @@
 
 <!-- gate-approval: 由 /approve 命令写入，学生勿手动编辑 -->
 
-<!-- gate-approval v1 h:132c3addb2dfb373 t:2026-12-28 08:58 by:简阳 -->
+<!-- gate-approval v1 h:7d20b526577b53c2 t:2026-12-28 09:01 by:简阳 -->

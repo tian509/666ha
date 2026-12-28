@@ -1,9 +1,14 @@
 export const MAX_ACTIVE_LISTINGS = 5;
+export const MAX_PRICE_CENTS = 9_999_999;
 
-export function yuanToCents(_value: number): number {
-  throw new Error('NOT_IMPLEMENTED: yuanToCents');
+export function yuanToCents(value: number): number {
+  if (!Number.isFinite(value)) throw new RangeError('价格必须是有限数字');
+  const raw = value * 100;
+  const rounded = Math.round(raw);
+  if (Math.abs(raw - rounded) > 1e-6) throw new RangeError('价格最多保留两位小数');
+  return rounded;
 }
 
-export function countsTowardQuota(_status: string): boolean {
-  throw new Error('NOT_IMPLEMENTED: countsTowardQuota');
+export function countsTowardQuota(status: string): boolean {
+  return status === 'available' || status === 'reserved';
 }

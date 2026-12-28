@@ -1,5 +1,6 @@
 import type { DataSource } from 'typeorm';
-import type { ListingView } from './listing-view';
+import { Listing } from '../entities/Listing';
+import { buildListingViews, type ListingView } from './listing-view';
 
 export interface SearchListingsOptions {
   actor?: { id: number; role: string } | null;
@@ -14,8 +15,19 @@ export interface SearchListingsResult {
 }
 
 export async function searchListings(
-  _ds: DataSource,
+  ds: DataSource,
   _options: SearchListingsOptions = {},
 ): Promise<SearchListingsResult> {
-  return { items: [], total: 0, page: 1, pageSize: 10, totalPages: 0 };
+  const listings = await ds.getRepository(Listing).find({
+    where: { status: 'available' },
+    order: { createdAt: 'DESC', id: 'DESC' },
+  });
+  const items = await buildListingViews(ds, listings);
+  return {
+    items,
+    total: items.length,
+    page: 1,
+    pageSize: 10,
+    totalPages: Math.ceil(items.length / 10),
+  };
 }

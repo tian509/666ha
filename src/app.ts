@@ -66,14 +66,7 @@ export async function createApp(database = ':memory:') {
     const actor = await requireActor(ds, request.headers['x-user-id']);
     const parsed = createListingSchema.safeParse(request.body);
     if (!parsed.success) throw validationError(parsed.error);
-    const input = parsed.data as {
-      title: string;
-      description: string;
-      priceCents: number;
-      category: string;
-      condition: string;
-    };
-    const created = await createListing(ds, actor, input);
+    const created = await createListing(ds, actor, parsed.data);
     return reply.status(201).send(created);
   });
 
