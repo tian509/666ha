@@ -20,8 +20,14 @@ export function countsTowardQuota(status: string): boolean {
 }
 
 export function canReserve(
-  _listing: { sellerId: number; status: string },
-  _actorId: number,
+  listing: { sellerId: number; status: string },
+  actorId: number,
 ): RuleResult {
-  throw new Error('NOT_IMPLEMENTED: canReserve');
+  if (listing.sellerId === actorId) {
+    return { ok: false, code: 'CANNOT_RESERVE_OWN', message: '不能预约自己的闲置' };
+  }
+  if (listing.status !== 'available') {
+    return { ok: false, code: 'LISTING_NOT_AVAILABLE', message: '该闲置已被预约或不在售' };
+  }
+  return { ok: true };
 }
