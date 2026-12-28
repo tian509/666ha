@@ -57,3 +57,16 @@ export function canRemove(
   }
   return { ok: true };
 }
+
+export function canCancel(
+  listing: { status: string; sellerId: number; buyerId: number | null },
+  actorId: number,
+): RuleResult {
+  if (listing.status !== 'reserved') {
+    return { ok: false, code: 'INVALID_STATE', message: '该闲置当前没有可取消的预约' };
+  }
+  if (actorId !== listing.sellerId && actorId !== listing.buyerId) {
+    return { ok: false, code: 'NOT_PARTY', message: '仅买卖双方可取消预约' };
+  }
+  return { ok: true };
+}
