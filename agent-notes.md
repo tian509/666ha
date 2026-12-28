@@ -22,6 +22,12 @@
 2. **它错在哪**：第一版用“先 findOne 再 update 仅按 id”的思路，且 `Promise.all` 并发测试在单进程下顺序执行，删掉 status 条件后 AC-3.3 仍是绿的（变异存活）。
 3. **我怎么发现的**：手动把条件更新里的 `status:'available'` 删掉重跑 `tests/listing-reserve.test.ts`，看到 3 条仍通过；随后在更新前加 `setImmediate` 让出事件循环，复跑变异得到 `[200, 200]` 红，记录在 `docs/iter-03/evidence.md` §4。
 
+### 第 4 轮
+
+1. **我让 agent 做了什么**：按 AC-4.1–AC-4.3 先写 `tests/listing-confirm-remove.test.ts` 与 `tests/unit/confirm-remove-rules.test.ts`（红），再实现 `canConfirm`/`canRemove`、`confirm-listing.ts`、`remove-listing.ts` 并挂载 `/confirm`、`/remove` 路由。
+2. **它错在哪**：它第一版 `confirmListing` 只查 `status:'reserved'` 不校验 `buyerId`，对周宁的确认会一路走到条件更新返回 409 `INVALID_STATE`，而不是 AC-4.2 要求的 403 `NOT_BUYER`；`canConfirm` 判断顺序也把状态和买家对调过，导致非买家在已预约商品上拿到的错误码不稳定。
+3. **我怎么发现的**：跑 `pnpm vitest run tests/listing-confirm-remove.test.ts` 时 AC-4.2 报 `expected 409 to be 403`，对照闸门 A1 的“仅预约买家可确认”把 `canConfirm` 改为先状态后买家、条件更新补上 `buyerId: actor.id`，并在 `docs/iter-04/evidence.md` §3 记下“两道闸分工”。
+
 
 ## 陈野
 
@@ -42,3 +48,10 @@
 1. **我让 agent 做了什么**：复核 `canReserve` 的拒绝顺序与卖家自约场景，要求异常码固定为 `CANNOT_RESERVE_OWN` 且数据不变。
 2. **它错在哪**：它把 `findOne` 和 `findOneByOrFail` 的查询条件一度都写成 `{ id, status:'available' }`，导致预约成功后回查不到记录返回 500（`src/use-cases/reserve-listing.ts:37` 修复前）。
 3. **我怎么发现的**：跑 AC-3.1 看到 200 变 500，临时打印错误得到 `EntityNotFoundError ... criteria { id: 1, status: 'available' }`，对照文件第 14/25/37 行后恢复为仅按 `id` 回查。
+
+### 第 4 轮
+
+1. **我让 agent 做了什么**：复核 AC-4.3 管理员下架与学生越权下架的断言，要求补“管理员 `status=all` 能看到 `removed`”“林晓自行下架后第二条仍为 available”，并用变异验证 `canRemove` 的 `role==='admin'` 判断。
+2. **它错在哪**：`removeListing` 的条件更新写了 `status: In(['available','reserved'])`，但接口层 `canRemove` 已经先做状态判断，把条件删掉现有三条 AC 仍然全绿（变异存活）；另外它一度把学生自行下架只断言状态码，没有断言错误码与第二条状态。
+3. **我怎么发现的**：手动取反 `canRemove` 的 `actor.role !== 'admin'` 后跑测试看到 AC-4.3 报 `expected 403 to be 200`；删除条件更新状态过滤时测试仍绿，于是把该点如实记入 `docs/iter-04/evidence.md` §5 与 `peer-review.md` 对抗条目，转第 5 轮补 sold 状态守卫。
+

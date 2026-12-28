@@ -8,7 +8,9 @@ import { User } from './entities/User';
 import { createDataSource } from './infra/data-source';
 import { seedDemoUsers } from './infra/seed';
 import { createListing } from './use-cases/create-listing';
+import { confirmListing } from './use-cases/confirm-listing';
 import { listUsers } from './use-cases/list-users';
+import { removeListing } from './use-cases/remove-listing';
 import { reserveListing } from './use-cases/reserve-listing';
 import { searchListings } from './use-cases/search-listings';
 
@@ -94,6 +96,18 @@ export async function createApp(database = ':memory:') {
     const actor = await requireActor(ds, request.headers['x-user-id']);
     const params = request.params as { id: string };
     return reserveListing(ds, actor, parseListingId(params.id));
+  });
+
+  app.post('/api/listings/:id/confirm', async (request) => {
+    const actor = await requireActor(ds, request.headers['x-user-id']);
+    const params = request.params as { id: string };
+    return confirmListing(ds, actor, parseListingId(params.id));
+  });
+
+  app.post('/api/listings/:id/remove', async (request) => {
+    const actor = await requireActor(ds, request.headers['x-user-id']);
+    const params = request.params as { id: string };
+    return removeListing(ds, actor, parseListingId(params.id));
   });
 
   app.get('/api/stats', async () => {
