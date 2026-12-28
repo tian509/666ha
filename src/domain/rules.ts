@@ -31,3 +31,29 @@ export function canReserve(
   }
   return { ok: true };
 }
+
+export function canConfirm(
+  listing: { status: string; buyerId: number | null },
+  actorId: number,
+): RuleResult {
+  if (listing.status !== 'reserved') {
+    return { ok: false, code: 'INVALID_STATE', message: '该闲置当前状态不可确认收货' };
+  }
+  if (listing.buyerId !== actorId) {
+    return { ok: false, code: 'NOT_BUYER', message: '仅预约买家可确认' };
+  }
+  return { ok: true };
+}
+
+export function canRemove(
+  listing: { status: string },
+  actor: { readonly role: string },
+): RuleResult {
+  if (actor.role !== 'admin') {
+    return { ok: false, code: 'ADMIN_ONLY', message: '仅管理员可下架' };
+  }
+  if (listing.status !== 'available' && listing.status !== 'reserved') {
+    return { ok: false, code: 'INVALID_STATE', message: '该闲置当前状态不可下架' };
+  }
+  return { ok: true };
+}
