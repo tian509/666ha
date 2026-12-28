@@ -9,6 +9,7 @@ import { createDataSource } from './infra/data-source';
 import { seedDemoUsers } from './infra/seed';
 import { createListing } from './use-cases/create-listing';
 import { listUsers } from './use-cases/list-users';
+import { reserveListing } from './use-cases/reserve-listing';
 import { searchListings } from './use-cases/search-listings';
 
 const STATUS_BY_CODE: Record<DomainErrorCode, number> = {
@@ -42,6 +43,14 @@ async function requireActor(ds: DataSource, header: string | string[] | undefine
   const user = await ds.getRepository(User).findOne({ where: { id } });
   if (!user) throw new DomainError('UNAUTHENTICATED', '登录身份不存在');
   return user;
+}
+
+function parseListingId(raw: unknown): number {
+  const id = Number(raw);
+  if (!Number.isInteger(id) || id <= 0) {
+    throw new DomainError('LISTING_NOT_FOUND', '闲置不存在');
+  }
+  return id;
 }
 
 export async function createApp(database = ':memory:') {
@@ -79,6 +88,12 @@ export async function createApp(database = ':memory:') {
       actor: actor ? { id: actor.id, role: actor.role } : null,
       ...parsed.data,
     });
+  });
+
+  app.post('/api/listings/:id/reserve', async (request) => {
+    const actor = await requireActor(ds, request.headers['x-user-id']);
+    const params = request.params as { id: string };
+    return reserveListing(ds, actor, parseListingId(params.id));
   });
 
   app.get('/api/stats', async () => {

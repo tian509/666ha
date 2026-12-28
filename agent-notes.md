@@ -16,6 +16,12 @@
 2. **它错在哪**：它第一版把“倒序”只写成 `createdAt DESC`，没有考虑 SQLite `datetime('now')` 秒级精度，12 条同秒创建的测试数据顺序不稳定，第 2 页可能重复。
 3. **我怎么发现的**：跑分页用例时第 2 页 id 与第 1 页集合比较偶发不稳，查看 `src/use-cases/search-listings.ts:57` 后追加 `id DESC`，并在 `retro.md` 记录该卡点。
 
+### 第 3 轮
+
+1. **我让 agent 做了什么**：按 AC-3.1–AC-3.3 写预约验收与 `canReserve` 单元测试，要求用 `UPDATE ... WHERE id=? AND status='available'` 的 `affected` 判冲突。
+2. **它错在哪**：第一版用“先 findOne 再 update 仅按 id”的思路，且 `Promise.all` 并发测试在单进程下顺序执行，删掉 status 条件后 AC-3.3 仍是绿的（变异存活）。
+3. **我怎么发现的**：手动把条件更新里的 `status:'available'` 删掉重跑 `tests/listing-reserve.test.ts`，看到 3 条仍通过；随后在更新前加 `setImmediate` 让出事件循环，复跑变异得到 `[200, 200]` 红，记录在 `docs/iter-03/evidence.md` §4。
+
 
 ## 陈野
 
@@ -30,3 +36,9 @@
 1. **我让 agent 做了什么**：复核 `q`、`category`、`page`、`pageSize` 的边界校验，要求非法页码 0、页大小 51、未知分类与状态都被拒。
 2. **它错在哪**：它用 `z.any()` 占位 `listQuerySchema`，导致 `page=0`、`pageSize=51` 都被悄悄接受（`src/domain/schemas.ts` 第 2 轮初版）。
 3. **我怎么发现的**：跑 `tests/unit/query-rules.test.ts` 时“非法页码、页大小、分类与状态都被拒绝”用例失败，对照闸门 A1 的 `pageSize 1..50` 改为显式整数上下界与枚举。
+
+### 第 3 轮
+
+1. **我让 agent 做了什么**：复核 `canReserve` 的拒绝顺序与卖家自约场景，要求异常码固定为 `CANNOT_RESERVE_OWN` 且数据不变。
+2. **它错在哪**：它把 `findOne` 和 `findOneByOrFail` 的查询条件一度都写成 `{ id, status:'available' }`，导致预约成功后回查不到记录返回 500（`src/use-cases/reserve-listing.ts:37` 修复前）。
+3. **我怎么发现的**：跑 AC-3.1 看到 200 变 500，临时打印错误得到 `EntityNotFoundError ... criteria { id: 1, status: 'available' }`，对照文件第 14/25/37 行后恢复为仅按 `id` 回查。
