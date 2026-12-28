@@ -26,3 +26,27 @@ export const createListingSchema = z
   .transform(({ price, ...rest }) => ({ ...rest, priceCents: price }));
 
 export type CreateListingParsed = z.infer<typeof createListingSchema>;
+
+function optionalQuery<T extends z.ZodType>(schema: T) {
+  return z.preprocess((value) => (value === undefined || value === '' ? undefined : value), schema);
+}
+
+export const listQuerySchema = z.object({
+  q: z.preprocess(
+    (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+    z.string().trim().max(40, '关键词最多 40 个字').optional(),
+  ),
+  category: optionalQuery(z.enum(CATEGORIES).optional()),
+  status: optionalQuery(z.enum(['available', 'reserved', 'sold', 'all']).default('available')),
+  page: optionalQuery(z.coerce.number().int('页码必须是整数').min(1, '页码至少为 1').default(1)),
+  pageSize: optionalQuery(
+    z.coerce
+      .number()
+      .int('每页条数必须是整数')
+      .min(1, '每页至少 1 条')
+      .max(50, '每页最多 50 条')
+      .default(10),
+  ),
+});
+
+export type ListQueryParsed = z.infer<typeof listQuerySchema>;

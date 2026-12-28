@@ -2,7 +2,7 @@ import Fastify from 'fastify';
 import type { DataSource } from 'typeorm';
 import { z } from 'zod';
 import { DomainError, type DomainErrorCode } from './domain/errors';
-import { createListingSchema } from './domain/schemas';
+import { createListingSchema, listQuerySchema } from './domain/schemas';
 import { Listing } from './entities/Listing';
 import { User } from './entities/User';
 import { createDataSource } from './infra/data-source';
@@ -73,7 +73,12 @@ export async function createApp(database = ':memory:') {
   app.get('/api/listings', async (request) => {
     const actorHeader = request.headers['x-user-id'];
     const actor = actorHeader === undefined ? null : await requireActor(ds, actorHeader);
-    return searchListings(ds, { actor: actor ? { id: actor.id, role: actor.role } : null });
+    const parsed = listQuerySchema.safeParse(request.query);
+    if (!parsed.success) throw validationError(parsed.error);
+    return searchListings(ds, {
+      actor: actor ? { id: actor.id, role: actor.role } : null,
+      ...parsed.data,
+    });
   });
 
   app.get('/api/stats', async () => {
