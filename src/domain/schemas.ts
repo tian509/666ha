@@ -26,3 +26,5 @@ export const createListingSchema = z
   .transform(({ price, ...rest }) => ({ ...rest, priceCents: price }));
 
 export type CreateListingParsed = z.infer<typeof createListingSchema>;
+
+export const listQuerySchema = z.any();
