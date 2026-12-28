@@ -1,0 +1,8 @@
+node_modules/
+dist/
+*.db
+*.db-shm
+*.db-wal
+pi-course-kit-student-2026-12-25/
+data/
+coverage/
