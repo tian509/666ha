@@ -41,10 +41,38 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 24
+      # 自定义端点（非 Pi 内置 provider）：先注册 models.json，否则 action 会报
+      # "Model not found: openai/deepseek-v4.1-flash"
+      - name: Configure custom provider
+        env:
+          API_BASE_URL: ${{ secrets.API_BASE_URL }}
+          API_KEY: ${{ secrets.API_KEY }}
+        run: |
+          mkdir -p ~/.pi/agent
+          cat > ~/.pi/agent/models.json <<EOF
+          {
+            "providers": {
+              "qianwen": {
+                "baseUrl": "$API_BASE_URL",
+                "apiKey": "$API_KEY",
+                "api": "openai-completions",
+                "models": [
+                  {
+                    "id": "deepseek-v4.1-flash",
+                    "name": "DeepSeek V4.1 Flash",
+                    "reasoning": true,
+                    "contextWindow": 1000000,
+                    "maxTokens": 16384
+                  }
+                ]
+              }
+            }
+          }
+          EOF
       - uses: shaftoe/pi-coding-agent-action@v2
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
-          provider: openai
+          provider: qianwen
           model: deepseek-v4.1-flash
           token: ${{ secrets.API_KEY }}
           base_url: ${{ secrets.API_BASE_URL }}
