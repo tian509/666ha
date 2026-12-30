@@ -7,3 +7,8 @@ pi-course-kit-student-2026-12-25/
 data/
 coverage/
 .workbuddy/
+.env
+.env.*
+*.key
+*.pem
+.tmp/
