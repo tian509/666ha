@@ -1,0 +1,21 @@
+node_modules/
+dist/
+coverage/
+
+# 环境与密钥
+.env
+.env.*
+*.key
+*.pem
+
+# 本地临时文件
+.tmp/
+
+# 数据库与本地数据
+*.db
+*.db-shm
+*.db-wal
+data/
+
+# 本地工作区记录
+.workbuddy/
