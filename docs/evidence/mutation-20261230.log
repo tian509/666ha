@@ -1,0 +1,63 @@
+## M1 · 迭代 1 · AC-1.1 · server/routes/auth.js
+变异：const canSell = role === 'buyer' ? 0 : 1  →  const canSell = role === 'buyer' ? 1 : 1
+预期：新注册买家 canSell 应为 false，变异后为 true
+服务就绪：true；失败断言 8 条
+  - FAIL  买家 role=buyer, canSell=false :: {"id":9,"nickname":"回归买家","role":"buyer","canSell":true,"avatarColor":"#1F4638","city":"","bio":"","createdAt":"2026-12-30
+  - FAIL  未开通卖家发布图书 → 403 not_seller :: {"error":"作者不能为空，且不超过 40 个字","code":"error"}
+  - FAIL  未开通卖家访问卖家统计 → 403 :: {"stats":{"onSale":0,"sold":0,"offShelf":0,"pendingShipment":0,"pendingAfterSales":0,"revenue":0,"totalOrders":0,"completedOrders":0,
+  - FAIL  开通书摊 → 200 且 canSell=true role=both :: {"user":{"id":9,"nickname":"回归买家","role":"buyer","canSell":true,"avatarColor":"#1F4638","city":"","bio":"","created
+  - ✗ 买家 role=buyer, canSell=false :: {"id":9,"nickname":"回归买家","role":"buyer","canSell":true,"avatarColor":"#1F4638","city":"","bio":"","createdAt":"2026-12-30T06:
+  - ✗ 未开通卖家发布图书 → 403 not_seller :: {"error":"作者不能为空，且不超过 40 个字","code":"error"}
+  - ✗ 未开通卖家访问卖家统计 → 403 :: {"stats":{"onSale":0,"sold":0,"offShelf":0,"pendingShipment":0,"pendingAfterSales":0,"revenue":0,"totalOrders":0,"completedOrders":0,"tot
+  - ✗ 开通书摊 → 200 且 canSell=true role=both :: {"user":{"id":9,"nickname":"回归买家","role":"buyer","canSell":true,"avatarColor":"#1F4638","city":"","bio":"","createdAt":
+结果行：===== 回归结果：通过 220 项，失败 4 项 =====
+
+## M2 · 迭代 2 · AC-2.3 · server/routes/books.js
+变异：if (existingRow.seller_id !== req.user.id) throw new ApiError(403, '只能编辑自己发布的图书')  →  （删除该行）
+预期：卖家甲可编辑卖家乙的图书
+服务就绪：true；失败断言 4 条
+  - FAIL  非本人编辑图书 → 403 :: {"book":{"id":32,"sellerId":10,"title":"REGTEST 算法导论（第3版）","author":"Thomas H. Cormen","publisher":"机械工业出版社","publishYear":2013,"category
+  - FAIL  他人编辑图书 → 403 :: {"book":{"id":32,"sellerId":10,"title":"REGTEST 算法导论（第3版）","author":"Thomas H. Cormen","publisher":"机械工业出版社","publishYear":2013,"category"
+  - ✗ 非本人编辑图书 → 403 :: {"book":{"id":32,"sellerId":10,"title":"REGTEST 算法导论（第3版）","author":"Thomas H. Cormen","publisher":"机械工业出版社","publishYear":2013,"category":{"
+  - ✗ 他人编辑图书 → 403 :: {"book":{"id":32,"sellerId":10,"title":"REGTEST 算法导论（第3版）","author":"Thomas H. Cormen","publisher":"机械工业出版社","publishYear":2013,"category":{"i
+结果行：===== 回归结果：通过 222 项，失败 2 项 =====
+
+## M3 · 迭代 3 · AC-4.1 · server/routes/trade.js
+变异：if (next > book.stock) throw new ApiError(409,  →  if (next > book.stock + 100) throw new ApiError(409,
+预期：重复加购累加超库存仍被接受
+服务就绪：true；失败断言 4 条
+  - FAIL  累加超库存 → 409 :: {"ok":true,"summary":{"unreadMessages":1,"cartCount":3,"favoriteCount":0,"buyerPendingCount":0,"sellerPendingCount":0,"pendingAfterSales":0
+  - FAIL  购物车 2 行，book1 数量 2 :: [[34,1],[32,3]]
+  - ✗ 累加超库存 → 409 :: {"ok":true,"summary":{"unreadMessages":1,"cartCount":3,"favoriteCount":0,"buyerPendingCount":0,"sellerPendingCount":0,"pendingAfterSales":0}}
+  - ✗ 购物车 2 行，book1 数量 2 :: [[34,1],[32,3]]
+结果行：===== 回归结果：通过 222 项，失败 2 项 =====
+
+## M4 · 迭代 4 · AC-5.2 · server/routes/chat.js
+变异：if (conv.buyer_id !== userId && conv.seller_id !== userId) throw new ApiError(403, '无权访问这个  →  （删除该行）
+预期：第三方可读取不属于自己的会话
+服务就绪：true；失败断言 4 条
+  - FAIL  第三方读取会话 → 403 :: {"conversation":{"id":12,"book":{"id":32,"sellerId":10,"title":"REGTEST 算法导论（第3版）","author":"Thomas H. Cormen","coverImage":"/uploads/83e
+  - FAIL  第三方发消息 → 403 :: {"message":{"id":35,"type":"text","content":"偷听","createdAt":"2026-12-30T06:51:18.829Z","readAt":null,"senderId":11,"isMine":true,"sender"
+  - ✗ 第三方读取会话 → 403 :: {"conversation":{"id":12,"book":{"id":32,"sellerId":10,"title":"REGTEST 算法导论（第3版）","author":"Thomas H. Cormen","coverImage":"/uploads/83e86e9
+  - ✗ 第三方发消息 → 403 :: {"message":{"id":35,"type":"text","content":"偷听","createdAt":"2026-12-30T06:51:18.829Z","readAt":null,"senderId":11,"isMine":true,"sender":{"i
+结果行：===== 回归结果：通过 222 项，失败 2 项 =====
+
+## M5 · 迭代 5 · AC-7.3 · server/routes/trade.js
+变异：restoreOrderStock(order.id, now)  →  （删除该行）
+预期：售后同意后订单退款但不回补库存
+服务就绪：true；失败断言 6 条
+  - FAIL  退款后 book1 库存回补 2 且恢复 on_sale :: {"s":0,"st":"sold"}
+  - FAIL  退款回补后重新可被搜索到 :: {"items":[{"id":35,"sellerId":11,"title":"REGTEST 待取消订单用书","author":"Thomas H. Cormen","publisher":"
+  - FAIL  book3 库存 2→3 恢复 :: {"s":2,"st":"on_sale"}
+  - ✗ 退款后 book1 库存回补 2 且恢复 on_sale :: {"s":0,"st":"sold"}
+  - ✗ 退款回补后重新可被搜索到 :: {"items":[{"id":35,"sellerId":11,"title":"REGTEST 待取消订单用书","author":"Thomas H. Cormen","publisher":"
+  - ✗ book3 库存 2→3 恢复 :: {"s":2,"st":"on_sale"}
+结果行：===== 回归结果：通过 221 项，失败 3 项 =====
+
+## M6 · 迭代 5 · AC-7.2 · server/routes/trade.js
+变异：if (get('SELECT id FROM reviews WHERE order_id = ?', [id])) throw new ApiError(409, '这笔订单已  →  （删除该行）
+预期：同一订单可重复评价
+服务就绪：true；失败断言 2 条
+  - FAIL  重复评价 → 409 :: {"error":"服务器开小差了，请稍后重试"}
+  - ✗ 重复评价 → 409 :: {"error":"服务器开小差了，请稍后重试"}
+结果行：===== 回归结果：通过 223 项，失败 1 项 =====

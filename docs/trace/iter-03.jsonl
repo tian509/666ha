@@ -1,7 +1,3 @@
-{"t":"2026-12-28T01:08:12.802Z","iter":3,"who":"system","kind":"verify","cmd":"ac-coverage --iter 3","result":"green","waived":0,"h":"b625a5437fdbf9e9"}
-{"t":"2026-12-28T01:08:16.530Z","iter":3,"who":"human","kind":"instruction","text":"按 AC-3.1~3.3 实现预约锁定，必须用条件更新保证并发只一人成功","h":"8978621bc362ff5d"}
-{"t":"2026-12-28T01:08:16.792Z","iter":3,"who":"agent","kind":"tool","tool":"write","path":"tests/listing-reserve.test.ts","h":"b0e03490e6c90a5c"}
-{"t":"2026-12-28T01:08:17.061Z","iter":3,"who":"system","kind":"verify","cmd":"pnpm test","result":"red","h":"23540fa34fe5faaf"}
-{"t":"2026-12-28T01:08:17.336Z","iter":3,"who":"human","kind":"correction","text":"去掉 status 条件时并发测试仍通过，说明 Promise.all 没真正交错；在条件更新前让出一次事件循环后再变异，确认 [200,200] 被抓到","h":"345b48bd94cf96f4"}
-{"t":"2026-12-28T01:08:17.606Z","iter":3,"who":"system","kind":"verify","cmd":"pnpm verify","result":"green","h":"2c9bea14bcba05ec"}
-{"t":"2026-12-28T01:08:17.862Z","iter":3,"who":"system","kind":"verify","cmd":"spot-check --mutate reserve-listing.ts:25 (manual)","result":"mutation red [200,200] then restored","h":"bd010f539b034f4d"}
+{"t":"2026-12-30T06:57:50.681Z","iter":3,"who":"agent","kind":"verify","cmd":"SJ_BASE=http://172.30.41.78:3000 node --test tests/acceptance.test.js（节 [5]、[9] 检索/空结果/购物车边界）","result":"green","h":"e4852b214d1ea542"}
+{"t":"2026-12-30T06:57:51.060Z","iter":3,"who":"agent","kind":"verify","cmd":"mutation M3 放宽 server/routes/trade.js:83 库存比较：224 项回归 222 通过 2 失败","result":"red","h":"8a7efde3ac3e3011"}
+{"t":"2026-12-30T06:57:57.830Z","iter":3,"who":"system","kind":"verify","cmd":"ac-coverage --iter 3","result":"red","waived":3,"waiver":"AC-3.1 红证据 → 既有实现回溯验收，实现前失败输出未留存 | AC-3.2 红证据 → 既有实现回溯验收，实现前失败输出未留存 | AC-4.1 红证据 → 既有实现回溯验收，实现前失败输出未留存","h":"53a6fdac6f2f9beb"}

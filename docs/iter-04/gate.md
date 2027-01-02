@@ -1,97 +1,116 @@
 # 迭代 4 · 判据闸门
 
-## A · AI 起草
+---
+
+## A · AI 起草（学生只读，不许替它写）
 
 ### A0 本轮取自哪些用户故事
 
-- **US-4（成交确认与违规下架）** → 本轮取 AC-4.1（买家确认收货）、AC-4.2（非买家确认，异常）、AC-4.3（管理员下架在售 + 学生自行下架被拒，分支）
+- **US-5（买卖双方会话）** → 本轮取 AC-5.1（正常主路径）、AC-5.2（第三方越权异常）
+- **US-6（多卖家购物车拆单与支付）** → 本轮取 AC-6.1（正常主路径 + 拆单/运费边界）
+- 编号照抄 `docs/需求文档.md` §6.5、§6.6，未新增、未改号。
 
 ### A1 判据（一个场景一段）
 
-#### AC-4.1　买家确认收货完成交易
+#### AC-5.1　发起会话与未读已读
+
 - **类型**：正常
-- **Given**：学生陈野（ID=2）已登录；林晓（ID=1）有一条 `status=available` 的闲置；陈野已通过 `POST /api/listings/{id}/reserve` 预约为买家
-- **When**：以 `x-user-id: 2` 请求 `POST /api/listings/{id}/confirm`
-- **Then**：返回 200；响应 `status=sold`、`buyerId=2`、`buyerName=陈野`、`sellerId=1`、`soldAt` 非空且可解析为日期；随后匿名 `GET /api/listings` 的 `total=0` 且不含该闲置；带 `x-user-id: 2` 的 `GET /api/listings?status=all&pageSize=50` 含该闲置且 `status=sold`、`buyerId=2`、`soldAt` 与响应一致
+- **Given**：买家已登录；卖家有一本在售图书 `book1`；双方尚无会话
+- **When**：买家 `POST /api/conversations`（体 `{bookId}`）并发一条文本消息，再以卖家身份 `GET /api/conversations`，随后 `POST /api/conversations/:id/read`
+- **Then**：创建返回 201 且 `conversationId>0`；同一买家对同一本书再次发起返回同一 `conversationId`（不新建）；卖家会话列表中该会话 `unreadCount=1`、`lastMessage.content` 含所发内容；标记已读返回 200 后 `unreadCount=0` 且消息 `readAt` 非空
 - **级别**：L2
-- **测试**：`tests/listing-confirm-remove.test.ts:69`
+- **测试**：`tests/acceptance.test.js:111`
 
-#### AC-4.2　非买家确认收货被拒
+#### AC-5.2　非参与方读取会话被拒
+
 - **类型**：异常
-- **Given**：学生陈野（ID=2）已预约林晓的一条闲置（`status=reserved`、`buyerId=2`）；学生周宁（ID=3）已登录
-- **When**：以 `x-user-id: 3` 请求 `POST /api/listings/{id}/confirm`
-- **Then**：返回 403；`error=NOT_BUYER` 且 `message` 含“仅预约买家可确认”；随后 `GET /api/listings?status=all&pageSize=50`（`x-user-id: 3`）中该闲置仍为 `status=reserved`、`buyerId=2`、`soldAt=null`；匿名 `GET /api/listings` 的 `total=0`
+- **Given**：买家与卖家围绕 `book1` 已有会话；第三方用户（既非该会话买家也非卖家）已登录
+- **When**：第三方提交 `GET /api/conversations/<id>/messages`
+- **Then**：返回 403 且响应不包含 `messages` 字段；第三方 `POST /api/conversations/<id>/messages` 同样返回 403，会话消息条数不变
 - **级别**：L2
-- **测试**：`tests/listing-confirm-remove.test.ts:90`
+- **测试**：`tests/acceptance.test.js:122`
 
-#### AC-4.3　管理员下架在售闲置并阻断预约
-- **类型**：分支
-- **Given**：管理员（ID=4）已登录；林晓（ID=1）有两条 `status=available` 的闲置（“闲置书架”“闲置电热水壶”）；学生陈野（ID=2）已登录
-- **When**：以 `x-user-id: 4` 请求 `POST /api/listings/{id}/remove` 下架第一条；随后陈野以 `x-user-id: 2` 尝试 `POST /api/listings/{第一条}/reserve`；再以 `x-user-id: 1` 请求 `POST /api/listings/{第二条}/remove`
-- **Then**：下架返回 200 且 `status=removed`、`removedAt` 非空；匿名 `GET /api/listings` 的 `total=1` 且只剩第二条；管理员 `GET /api/listings?status=all&pageSize=50` 中第一条为 `removed`；陈野预约返回 409 且 `error=LISTING_NOT_AVAILABLE`，第一条仍为 `status=removed`、`buyerId=null`；林晓自行下架返回 403 且 `error=ADMIN_ONLY`、`message` 含“仅管理员可下架”，第二条仍为 `status=available`
+#### AC-6.1　多卖家购物车拆单并支付
+
+- **类型**：正常
+- **Given**：买家已登录且有 1 个默认收货地址；购物车含卖家甲 1 本书 2 本（`book1` 售价 30、运费 6，数量 2）与卖家乙 1 本（`book3` 售价 25、运费 8），对应图书库存充足
+- **When**：先 `POST /api/orders/preview`（`source=cart`），再 `POST /api/orders`（带 `addressId`），最后 `POST /api/orders/pay`（`orderIds` 为刚生成的两单）
+- **Then**：预览返回 `groups.length=2`、`goodsTotal=85`、`shippingTotal=14`、`grandTotal=99`、`itemCount=3`；卖家甲组 `shippingFee=6`、`total=66`，卖家乙组 `shippingFee=8`、`total=33`；下单返回 201 且 `orderIds.length=2`、`totalAmount=99`；订单行 `goodsAmount/shippingFee/totalAmount` 分别为 60/6/66 与 25/8/33；支付后两单 `status=pending_shipment`，售罄图书 `stock=0` 且 `status=sold`，购物车清空（`items.length=0`）
 - **级别**：L3
-- **测试**：`tests/listing-confirm-remove.test.ts:112`
+- **测试**：`tests/acceptance.test.js:130`
 
 ### A2 本轮不做什么
 
 | 砍掉的 | 谁的什么需求这轮没被满足 |
 |---|---|
-| 取消预约并把商品放回在售（AC-5.1） | 预约后反悔只能等下架或成交，第 5 轮补取消接口 |
-| 管理员下架已预约商品后阻断确认（AC-5.2） | 本轮确认只拦截非买家，尚未覆盖“已下架商品被确认”的回归，第 5 轮补 |
-| 发布→成交跨重启持久化（AC-5.3） | 本轮测试仍用内存库，文件库重启场景留第 5 轮 |
-| 重新上架/编辑已下架商品 | PRD 角色矩阵明确“无上架恢复”，不排期 |
+| US-7 履约与售后（AC-7.1–7.3） | 买家能付款但卖家还不能发货、买家不能确认收货/评价/售后，第 5 轮补 |
+| AC-9.2 取消未付款订单并回补库存 | 未付款订单暂时只能继续支付，取消与库存回补不排课程验收（计划 §3） |
+| AC-9.1 实拍图上传、AC-11.1 地址管理 | 本轮用演示账号已有地址与既有图片，不单独出验收证据 |
+| 卖家主动发起会话 | 平台已有实现（`POST /api/conversations` 带 `buyerId`），非本轮 AC，不立判据 |
 
 ### A2b 新增场景申请（默认留空）
 
 | 想补的情况 | 为什么 PRD 当时没想到 | 建议编号 | 学生确认（是/否） |
 |---|---|---|---|
-| 无 | 正常确认、非买家越权、管理员下架与学生越权已覆盖本轮风险 | — | — |
+| 无 | 会话越权、未读已读、拆单与运费取最高均已由三条 AC 覆盖 | — | — |
 
 ### A3 反向验证（变异）
 
-- 把 `src/domain/rules.ts` 的 `canConfirm` 中 `listing.buyerId !== actorId` 的 `!==` 改成 `===`，AC-4.2 应变异红（周宁能确认他人预约）。
-- 把 `canConfirm` 中 `if (listing.status !== 'reserved')` 的 `!==` 改成 `===`，AC-4.1 应变异红（已预约商品被误判为不可确认）。
-- 把 `canRemove` 中 `if (actor.role !== 'admin')` 的 `!==` 改成 `===`，AC-4.3 应变异红（学生自行下架不再被 403 拦截）。
-- 把 `src/use-cases/remove-listing.ts` 条件更新中的 `status: In(['available', 'reserved'])` 去掉（只按 id 更新），暂由单测/抽验关注；若有已售出记录被下架改写，应被抽验或后续 AC-5.2 抓到，记入残余风险。
+- 把 `server/routes/chat.js:11` 的 `if (conv.buyer_id !== userId && conv.seller_id !== userId) throw ...` 删掉，第三方能读能写会话，**AC-5.2 应变异红**（`tests/acceptance.test.js:124`、`tests/acceptance.test.js:125` 断言 `第三方读取会话 → 403`、`第三方发消息 → 403`）。
+- 把 `server/routes/chat.js` 中标记已读的 `UPDATE messages SET read_at = ...` 改成空操作，未读一直为 1，**AC-5.1 应变异红**（`tests/acceptance.test.js:118` 断言 `已读后未读为 0`）。
+- 把 `server/routes/trade.js:333` 的 `UPDATE books SET stock = stock - ?` 删掉（下单不扣库存），**AC-6.1 应变异红**（`tests/acceptance.test.js:138` 断言 `book1 售罄（stock 0 / sold）`）。
+- 把 `server/routes/trade.js:268` 的拆单运费聚合 `Math.max(g.shippingFee, book.shippingFee)` 改成累加，卖家甲单运费变为 12，**AC-6.1 应变异红**（`tests/acceptance.test.js:133` 断言 `预览金额：货款 85 运费 14 合计 99`、`tests/acceptance.test.js:134` 断言 `分组运费取同卖家最高`）。
 
 ---
 
-## B · 学生审核
+## B · 学生审核（AI 不许填这一区）
 
-### B1 逐条批注
+### B1 逐条批注（改过的写段式，没改的写一行）
 
-#### B-AC-4.1　买家确认收货完成交易
-
-- **判断**：改
-- **我改了什么**：Then 补上“匿名在售列表 `total=0` 且不含它”与“`status=all` 中 `soldAt` 与响应一致”，并把 Given 写明陈野是“通过预约接口成为买家”。
-- **为什么**：只断言 200 和状态字段，可能实现成只改返回值不落库；成交时间必须是可解析的时间且与查询一致。
-
-#### B-AC-4.2　非买家确认收货被拒
+#### B-AC-5.1　发起会话与未读已读
 
 - **判断**：改
-- **我改了什么**：把“闲置仍为已预约、买家仍为陈野”固化为 `status=reserved`、`buyerId=2`、`soldAt=null` 三个字段，并补匿名列表仍为 0。
-- **为什么**：越权判据必须同时证明“拒绝 + 无副作用”，否则实现可能先写 sold 再返回 403。
+- **我改了什么**：加严了 Then——除"创建成功"外必须验证"同一买家同一本书再次发起返回同一 `conversationId`"，并验证"标记已读后未读为 0 且 `readAt` 写入"
+- **为什么**：会话复用是 PRD "同一本书同一个人再问要接在原来聊天里"的原话；初稿只验"能建会话、能发消息"，建重复会话也会过
 
-#### B-AC-4.3　管理员下架在售闲置并阻断预约
+#### B-AC-6.1　多卖家购物车拆单并支付
 
 - **判断**：改
-- **我改了什么**：补上“管理员 `status=all` 能看到 `removed` 记录”“陈野预约后第一条仍为 `removed`、`buyerId=null`”“学生自行下架返回 `ADMIN_ONLY` 且提示文案含‘仅管理员可下架’、第二条仍为 `available`”。
-- **为什么**：下架要有痕迹可查，并且被下架后不能又被预约改写；学生越权下架必须拒绝且不改状态，不能只看状态码。
+- **我改了什么**：把 Given 的金额/运费固定为可手算的数据（30×2 运费 6、25 运费 8），Then 逐项断言 `goodsTotal=85`、`shippingTotal=14`、`grandTotal=99`、甲组 `66`、乙组 `33`，并增加"购物车清空"和"售罄书变 sold"
+- **为什么**：AI 初稿只写"生成两个订单、金额正确"。"金额正确"无法判定；固定数据后运费取最高（6 而不是 11）才能被抓住。购物车清空与售罄状态是事务是否完整的直接证据
+
+- B-AC-5.2 已核对，无改动（10:45）
 
 ### B2 本轮我的判断
 
-- **AI 最可能脑补的一处是**：确认收货做成“先 `findOne` 判断 `status=reserved` 和 `buyerId` 再 `save`”，或者漏掉买家身份校验只判断“有买家”；也可能把下架做成任何登录用户都能调。本轮要求确认路由必须校验 `actor.id === buyerId`，下架路由必须校验 `actor.role === 'admin'`，并在领域层给出可复用的纯规则。
-- **我特意加严的一条是**：AC-4.2 增加 `soldAt=null` 的断言，防止实现先写入成交时间再依据买家不同返回 403；AC-4.3 增加管理员 `status=all` 可查 `removed` 的断言，防止“下架即删库”式实现。
-- **反盖章说明**：三条 A1 均记录改动，非全无改动；审批前核对：管理员预置 ID=4（`平台管理员`），学生 1 林晓、2 陈野、3 周宁，与种子一致。
+- **AI 最可能脑补的一处是**：在拆单时按"每本书单收运费"或"取最低运费"算，或在订单里塞 PRD 没有的字段（如优惠券、积分抵扣、预计送达时间）。A1 只出现 PRD 已定的 `goodsAmount/shippingFee/total`，促销/时效类字段一律没有。
+- **我特意加严的一条是**：AC-6.1 要求"预览、下单、支付"三接口连续成链且交叉校验（预览金额=订单金额=支付后状态），而不是各自单测；本以为分开测就够了，实际发现预览与真实下单常各算各的（预览用购物车快照、下单用当前价），只有把预览数字与订单行数字对账才能抓住不一致，所以 Then 从"订单金额等于预览"细化为逐字段数值断言。
 
 **本轮新增实体 / 字段核对**：
 
 | 新增的实体类 / 字段 | 被哪条 `AC-n.m` 逼出来 | 唯一约束用什么装饰器 / 删除关联 | 谁可改 |
 |---|---|---|---|
-| 无新增实体/字段（复用 Listing.status / buyerId / soldAt / removedAt；第 1 轮已建） | AC-4.1 需 `soldAt`；AC-4.3 需 `removedAt` 与 `removed` 状态；AC-4.2 复用 `buyerId` 判定越权 | 确认用条件更新 `WHERE id=? AND status='reserved' AND buyerId=?` 的 `affected` 判冲突；下架用 `WHERE id=? AND status IN ('available','reserved')`；无删除物理记录 | 确认仅 `confirmListing` 用例在 `reserved` 状态写 `sold`/`soldAt`；下架仅 `removeListing` 用例以管理员身份写 `removed`/`removedAt`；其他角色不可直接写 |
+| Conversation：id、book_id、buyer_id、seller_id、created_at、updated_at | AC-5.1（同一书同一买卖双方复用同一会话） | `UNIQUE(book_id, buyer_id, seller_id)`（`conversations` 建表约束）；无删除接口 | 只有 buyer/seller 双方可读写 |
+| Message：id、conversation_id、sender_id、type(text/system)、content、read_at、created_at | AC-5.1（未读/已读、消息记录可读） | 外键 `conversation_id REFERENCES conversations(id)`；无删除级联 | 会话双方可发；已读由接收方标记 |
+| Order：id、order_no、buyer_id、seller_id、status、goods_amount、shipping_fee、total_amount、收货四字段、buyer_note、payment_method、paid_at、shipped_at、completed_at、cancelled_at、refunded_at、created_at | AC-6.1（每卖家一单、金额与运费口径、支付后待发货） | 主键 id；`order_no` 唯一（代码生成防重）；`buyer_id/seller_id` 外键；无删除接口 | 买家可发起支付；卖家可发货；状态由服务端按状态机改 |
+| OrderItem：id、order_id、book_id、title、author、cover_image、condition、price、quantity、shipping_fee | AC-6.1（订单行金额与书籍快照，拆单后按卖家归集） | 外键 `order_id`；无唯一约束（同一单同一书一行，由下单逻辑保证） | 下单时一次性写入，之后不可改 |
 
 ### B3 批准
 
+> 这一行**只能由学生在 pi 里输 `/approve` 生成**，AI 自己写出来无效。
+> 校验：批准标记里含 A 区内容的摘要；改了 A 区任何一行，摘要对不上，批准自动失效，需要重新审。
+
 <!-- gate-approval: 由 /approve 命令写入，学生勿手动编辑 -->
 
-<!-- gate-approval v1 h:f44f87220211dd24 t:2026-12-28 09:10 by:陈野 -->
+---
+
+## 开工前自检（学生做，AI 只读）
+
+- [ ] A1 每个场景都是独立一段、六行齐全（没有又退回表格）
+- [ ] A1 每条 Then 都是机器能判的，没有 L1 混进来
+- [ ] A1 每条都指到了测试文件
+- [ ] A2 每一行都写了“谁的什么需求没被满足”
+- [ ] A3 写了变异方法和预期变红的场景编号
+- [ ] B1 每个 `B-AC-n.m` 都有判断与理由，不是清一色“同意”
+- [ ] B2 写清了 AI 可能脑补的一处
+- [ ] 批准标记存在，且与 A 区内容匹配（改过 A 区就要重新 `/approve`）

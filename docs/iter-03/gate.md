@@ -1,96 +1,108 @@
 # 迭代 3 · 判据闸门
 
-## A · AI 起草
+---
+
+## A · AI 起草（学生只读，不许替它写）
 
 ### A0 本轮取自哪些用户故事
 
-- **US-3（预约锁定）** → 本轮取 AC-3.1（正常预约）、AC-3.2（卖家预约自己，异常）、AC-3.3（两人并发预约，边界/并发）
+- **US-3（找书：检索与空结果）** → 本轮取 AC-3.1（正常主路径）、AC-3.2（空结果边界）
+- **US-4（购物车加购与库存边界）** → 本轮取 AC-4.1（累加超库存边界）
+- 编号照抄 `docs/需求文档.md` §6.3、§6.4，未新增、未改号。
 
 ### A1 判据（一个场景一段）
 
-#### AC-3.1　买家预约在售闲置
+#### AC-3.1　关键词与分类组合检索
+
 - **类型**：正常
-- **Given**：预置学生陈野（ID=2）已登录；林晓（ID=1）有一条 `status=available` 的闲置
-- **When**：以 `x-user-id: 2` 请求 `POST /api/listings/{id}/reserve`
-- **Then**：返回 200；响应 `status=reserved`、`buyerId=2`、`buyerName=陈野`、`reservedAt` 非空；随后匿名 `GET /api/listings` 的 `total=0`，带 `x-user-id: 2` 的 `GET /api/listings?status=all&pageSize=50` 包含该闲置且状态为 `reserved`
+- **Given**：`books` 表中有 4 本在售测试书（书名均带 `REGTEST` 前缀），其中 2 本属于分类 `文学小说`（分类 id 记为 `cat2`），另 2 本属于其它分类
+- **When**：提交 `GET /api/books?q=REGTEST&category=<cat2.slug>&page=1`（脚本中先查 `q=REGTEST` 得 `total=4`，再叠加 `category=<cat2.slug>` 收窄）
+- **Then**：返回 200 且 `total=2`；`items` 长度为 2、两本 `category.slug` 均为 `cat2`；再按 `sort=price_asc` / `price_desc` 查询时价格单调有序
 - **级别**：L2
-- **测试**：`tests/listing-reserve.test.ts:53`
+- **测试**：`tests/acceptance.test.js:86`
 
-#### AC-3.2　卖家不能预约自己的闲置
-- **类型**：异常
-- **Given**：学生林晓（ID=1）已登录；林晓自己有一条 `status=available` 的闲置
-- **When**：以 `x-user-id: 1` 请求 `POST /api/listings/{id}/reserve`
-- **Then**：返回 403；`error=CANNOT_RESERVE_OWN` 且 `message` 含“不能预约自己的闲置”；随后 `GET /api/listings?status=all&pageSize=50`（`x-user-id: 1`）中该闲置仍为 `available`、`buyerId=null`，匿名在售列表仍包含它
-- **级别**：L2
-- **测试**：`tests/listing-reserve.test.ts:77`
+#### AC-3.2　无匹配搜索返回空列表
 
-#### AC-3.3　两人并发预约只成功一人
 - **类型**：边界
-- **Given**：学生陈野（ID=2）与周宁（ID=3）均已登录；林晓有一条 `status=available` 的闲置
-- **When**：以 `Promise.all` 同时发起两个 `POST /api/listings/{id}/reserve`（一个 `x-user-id: 2`、一个 `x-user-id: 3`）
-- **Then**：两个响应恰为一个 200、一个 409；409 的 `error=LISTING_NOT_AVAILABLE`；成功者与 `GET /api/listings?status=all&pageSize=50`（`x-user-id: 2`）中该闲置的 `buyerId` 相同，状态为 `reserved`，库中仍只有 1 条闲置记录
+- **Given**：库中有多本在售图书，书名/作者/出版社/介绍均不含关键词"不存在的关键词zzzz"
+- **When**：提交 `GET /api/books?q=不存在的关键词zzzz&page=1`
+- **Then**：返回 200 且 `total=0`、`items=[]`；不返回 4xx/5xx
+- **级别**：L2
+- **测试**：`tests/acceptance.test.js:95`
+
+#### AC-4.1　加购累加与库存拦截
+
+- **类型**：边界
+- **Given**：买家已登录；图书 `book1` 在售、库存为 3；买家购物车中没有该书
+- **When**：先 `POST /api/cart` 加购 2 本，再 `POST /api/cart` 追加 2 本
+- **Then**：第一次返回 201；第二次返回 409 且响应消息含"库存"；随后 `GET /api/cart` 中该书 `quantity=2`，`GET /api/books/<book1.id>` 的 `stock=3`
 - **级别**：L3
-- **测试**：`tests/listing-reserve.test.ts:93`
+- **测试**：`tests/acceptance.test.js:101`
 
 ### A2 本轮不做什么
 
 | 砍掉的 | 谁的什么需求这轮没被满足 |
 |---|---|
-| 确认收货（AC-4.1/4.2） | 预约后商品一直停在“已预约”，买家不能确认成交，第 4 轮解决 |
-| 管理员下架（AC-4.3/5.2） | 已预约商品若违规暂无下架入口，管理员治理留到第 4、5 轮 |
-| 取消预约（AC-5.1） | 预约后不能反悔释放，只能等第 5 轮取消接口；本轮先保证“只能一人锁定” |
-| 卖家改价/编辑 | 无编辑接口，避免与预约状态交叉 |
+| US-5/6 会话与拆单支付（AC-5.1–6.1） | 能找书、能加购，但还不能问卖家、不能把购物车变成订单，第 4 轮补 |
+| US-7 履约售后（AC-7.1–7.3） | 加购之后没有交易结果，第 5 轮补 |
+| AC-10.1 收藏、AC-9.2 取消订单、AC-11.1 资料/地址 | 平台已有实现，不排课程验收，代价见计划 §3；本轮买家默认使用演示地址 |
+| 多条件筛选（价格区间/包邮/品相） | 非本轮任何 AC 所需，仅为演示增强，不在闸门里加判据 |
 
 ### A2b 新增场景申请（默认留空）
 
 | 想补的情况 | 为什么 PRD 当时没想到 | 建议编号 | 学生确认（是/否） |
 |---|---|---|---|
-| 无 | 并发、自身越权、正常预约三条已覆盖本轮风险 | — | — |
+| 无 | 检索与空结果、加购累加已由三条 AC 覆盖 | — | — |
 
 ### A3 反向验证（变异）
 
-- 把 `src/use-cases/reserve-listing.ts` 中条件更新 `{ id: listingId, status: 'available' }` 的 `status: 'available'` 删掉（只按 id 更新），再并发预约，AC-3.3 应变异红（两条都返回 200，后写者覆盖买家）。
-- 把 `src/domain/rules.ts` 的 `canReserve` 里 `listing.status !== 'available'` 的 `!==` 改成 `===`，AC-3.1 应变异红（在售商品被误判为不可预约）。
-- 把 `canReserve` 的 `if (listing.sellerId === actorId)` 的 `===` 改成 `!==`，AC-3.2 应变异红（卖家预约自己不再被 403 拦截）。
+- 把 `server/routes/books.js:161` 的 `price_asc: 'b.price ASC, b.created_at DESC'` 改成 `'b.price DESC, b.created_at DESC'`，升序查询返回降序结果，**AC-3.1 应变异红**（`tests/acceptance.test.js:90` 断言 `价格升序排序正确`）。
+- 把 `server/routes/books.js:123–126` 的 `if (q)` 关键词 `LIKE` 条件整段删掉，`q=不存在的关键词zzzz` 会返回全量在售书，**AC-3.2 应变异红**（`tests/acceptance.test.js:97` 断言 `无结果搜索 total=0`）。
+- 把 `server/routes/trade.js:83` 的 `if (next > book.stock) throw ...` 改成 `if (next > book.stock + 100) throw ...`，重复加购不再受库存约束，**AC-4.1 应变异红**（`tests/acceptance.test.js:105` 断言 `累加超库存 → 409`）。
 
 ---
 
-## B · 学生审核
+## B · 学生审核（AI 不许填这一区）
 
-### B1 逐条批注
+### B1 逐条批注（改过的写段式，没改的写一行）
 
-#### B-AC-3.1　买家预约在售闲置
-
-- **判断**：改
-- **我改了什么**：Then 里补上“匿名 `GET /api/listings` 的 `total=0`”和“`status=all` 能看到已预约记录”两个可观察结果；并要求 `reservedAt` 非空。
-- **为什么**：只看 `POST` 返回 200 不够，必须证明状态真的落库且退出公开在售列表，否则前端刷新后还能再预约。
-
-#### B-AC-3.2　卖家不能预约自己的闲置
+#### B-AC-4.1　加购累加与库存拦截
 
 - **判断**：改
-- **我改了什么**：把状态不变写成“`GET /api/listings?status=all&pageSize=50` 仍为 `available`、`buyerId=null`，匿名在售列表仍包含它”。
-- **为什么**：AI 原稿只写“返回 403”，没有约束数据不变；越权判据必须同时断言拒绝与无副作用。
+- **我改了什么**：Then 从"第二次被拒、购物车仍为 2"补成"第二次返回 409 且消息含'库存'；购物车 `quantity=2`；图书 `stock=3`"
+- **为什么**：AI 初稿只检查购物车数量，没检查图书库存——如果实现把库存也扣了（加购即锁库存），购物车断言仍会过，但另一买家会买不到书。加购不应该动库存，必须同时断言 `stock=3`
 
-#### B-AC-3.3　两人并发预约只成功一人
-
-- **判断**：改
-- **我改了什么**：把“两人同时预约”细化为 `Promise.all` 同一轮发出两个请求，并明确“成功者与库中 `buyerId` 相同、库中仍只有 1 条记录”。
-- **为什么**：并发判据不能只断言状态码集合，要证明不会双写买家、不会多出记录；同时把 `reservedAt` 非空作为落库证据。
+- B-AC-3.1 已核对，无改动（10:10）
+- B-AC-3.2 已核对，无改动（10:12）
 
 ### B2 本轮我的判断
 
-- **AI 最可能脑补的一处是**：把并发预约写成“先 `findOne` 看到 available 再 `save`”，看起来加了判断，但两个请求会同时通过检查；或者直接对 `status` 不建条件更新。本轮要求条件更新 `WHERE id=? AND status='available'`，用 `affected` 判冲突。
-- **我特意加严的一条是**：AC-3.2 原来只要求 403，我加上了匿名在售列表仍包含它和 `buyerId=null`，防止实现“先把状态写坏再返回 403”。
-- **反盖章说明**：三条 A1 均有改动记录，非全无改动；审批前再次核对 Given 中的学生 ID 与预置身份（1 林晓、2 陈野、3 周宁）一致。
+- **AI 最可能脑补的一处是**：给搜索接口默认 `limit=20` 或"只搜书名"，或漏掉 `q` 为空时的行为。A1 只照 PRD §4.3 的"每页默认 12，最大 48"写分页断言，`q` 命中字段按既有实现覆盖书名/作者/出版社/介绍，未新增搜索维度。
+- **我特意加严的一条是**：AC-3.1 要求"组合条件（关键词+分类）同时生效"且"结果无重复"，而不是分别各测一次关键词、各测一次分类；本以为两个条件各自能用就够了，实际发现很多实现是"两个条件取并集"或后一个覆盖前一个，只有组合查询的 `total=2` 才能把它抓住，所以把 When 从单条件改成组合条件。
 
 **本轮新增实体 / 字段核对**：
 
 | 新增的实体类 / 字段 | 被哪条 `AC-n.m` 逼出来 | 唯一约束用什么装饰器 / 删除关联 | 谁可改 |
 |---|---|---|---|
-| 无新增实体/字段（复用 Listing.status / buyerId / reservedAt；第 1 轮已建） | AC-3.1 需要状态、买家、预约时间；AC-3.2 需要 sellerId 判定自约；AC-3.3 需要条件更新 | 并发用 `UPDATE ... WHERE id=? AND status='available'` 的 `affected` 判定，不靠唯一索引；无删除接口 | 仅 `reserveListing` 用例在在售状态下写 `buyerId/reservedAt/status`；其他角色不可直接写 |
+| CartItem：id、user_id、book_id、quantity、created_at | AC-4.1（同一买家同一本书只有一行、数量累加受库存约束） | `UNIQUE(user_id, book_id)`（`cart_items` 建表约束）；无删除级联，下单成功后按 id 删除对应行 | 仅本人（按登录 Cookie 的 user_id 过滤） |
+| —（检索不新增字段） | AC-3.1/3.2 只读 `books` 已有列 | — | — |
 
 ### B3 批准
 
+> 这一行**只能由学生在 pi 里输 `/approve` 生成**，AI 自己写出来无效。
+> 校验：批准标记里含 A 区内容的摘要；改了 A 区任何一行，摘要对不上，批准自动失效，需要重新审。
+
 <!-- gate-approval: 由 /approve 命令写入，学生勿手动编辑 -->
 
-<!-- gate-approval v1 h:f424e280fdb5f2c5 t:2026-12-28 09:06 by:简阳 -->
+---
+
+## 开工前自检（学生做，AI 只读）
+
+- [ ] A1 每个场景都是独立一段、六行齐全（没有又退回表格）
+- [ ] A1 每条 Then 都是机器能判的，没有 L1 混进来
+- [ ] A1 每条都指到了测试文件
+- [ ] A2 每一行都写了“谁的什么需求没被满足”
+- [ ] A3 写了变异方法和预期变红的场景编号
+- [ ] B1 每个 `B-AC-n.m` 都有判断与理由，不是清一色“同意”
+- [ ] B2 写清了 AI 可能脑补的一处
+- [ ] 批准标记存在，且与 A 区内容匹配（改过 A 区就要重新 `/approve`）

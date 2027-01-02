@@ -1,98 +1,114 @@
 # 迭代 5 · 判据闸门
 
-## A · AI 起草
+---
+
+## A · AI 起草（学生只读，不许替它写）
 
 ### A0 本轮取自哪些用户故事
 
-- **US-5（取消预约与异常收口）** → 本轮取 AC-5.1（取消预约后重新可售，分支）、AC-5.2（管理员下架已预约后确认被拒，异常）、AC-5.3（发布→成交全流程文件库跨重启保持，正常/集成）
-- 附带收口：第 4 轮残余变异（`removeListing` 条件更新状态守卫）以一条不标 `@ac` 的回归用例（管理员下架已售出商品被拒）观察，不新增 AC 编号。
+- **US-7（履约、评价与售后）** → 本轮取 AC-7.1（发货与确认收货正常路径）、AC-7.2（一单一评边界）、AC-7.3（售后同意退款并回补库存）
+- 编号照抄 `docs/需求文档.md` §6.7，未新增、未改号。本轮不引入 PRD 之外的新功能，只收口前四轮主链路。
 
 ### A1 判据（一个场景一段）
 
-#### AC-5.1　预约取消后重新可售
-- **类型**：分支
-- **Given**：学生陈野（ID=2）已预约林晓（ID=1）的一条闲置（`status=reserved`、`buyerId=2`）；学生周宁（ID=3）已登录
-- **When**：以 `x-user-id: 2` 请求 `POST /api/listings/{id}/cancel`；随后以 `x-user-id: 3` 请求 `POST /api/listings/{id}/reserve`
-- **Then**：取消返回 200；响应 `status=available`、`buyerId=null`、`buyerName=null`、`reservedAt=null`；`GET /api/listings?status=all&pageSize=50`（`x-user-id: 1`）该闲置为 `available`、`buyerId=null`、`reservedAt=null`；匿名 `GET /api/listings` 的 `total=1` 且含该闲置；周宁预约返回 200，`status=reserved`、`buyerId=3`、`buyerName=周宁`、`reservedAt` 非空
-- **级别**：L2
-- **测试**：`tests/listing-cancel-lifecycle.test.ts:80`
+#### AC-7.1　卖家发货与买家确认收货
 
-#### AC-5.2　管理员下架已预约闲置后原买家确认被拒
-- **类型**：异常
-- **Given**：学生陈野（ID=2）已预约林晓的一条闲置；管理员（ID=4）已登录
-- **When**：以 `x-user-id: 4` 请求 `POST /api/listings/{id}/remove`；随后陈野以 `x-user-id: 2` 请求 `POST /api/listings/{id}/confirm`
-- **Then**：下架返回 200，`status=removed`、`buyerId=2`、`removedAt` 非空；陈野确认返回 409 且 `error=INVALID_STATE`；管理员 `GET /api/listings?status=all&pageSize=50` 中该闲置仍为 `status=removed`、`buyerId=2`、`soldAt=null`；匿名 `GET /api/listings` 的 `total=0`
-- **级别**：L3
-- **测试**：`tests/listing-cancel-lifecycle.test.ts:105`
-
-#### AC-5.3　发布到成交全流程跨重启保持
 - **类型**：正常
-- **Given**：以临时目录中的文件数据库（`lifecycle.sqlite`）启动应用实例；学生林晓（ID=1）、陈野（ID=2）已登录
-- **When**：林晓发布一条标题为“毕业季折叠台灯”的闲置；匿名按 `q=折叠台灯` 检索；陈野预约并确认收货；关闭应用后以同一数据库文件重新启动应用，再查询该闲置
-- **Then**：搜索返回恰含该闲置；预约返回 200、确认返回 200 且 `status=sold`、`buyerId=2`、`soldAt` 非空；重启后带 `x-user-id: 2` 的 `GET /api/listings?status=all&pageSize=50` 仍能查到该闲置且 `status=sold`、`buyerId=2`、`soldAt` 与重启前一致；匿名 `GET /api/listings?q=折叠台灯` 的 `total=0` 且不含该闲置
+- **Given**：买家已付款的订单 `orderA` 状态为 `pending_shipment`；对应卖家 `seller2` 已登录
+- **When**：卖家提交 `POST /api/orders/<orderA>/ship`（`trackingCompany="中通快递"`、`trackingNo="ZT1234567890"`），随后买家提交 `POST /api/orders/<orderA>/confirm`
+- **Then**：发货返回 200，订单 `status=shipped` 且 `trackingCompany/trackingNo` 为所填值、`shippedAt` 非空；确认返回 200，订单 `status=completed` 且 `completedAt` 非空；非本单卖家发货 403、买家自己发货 403、未发货就确认 400、重复发货 400
+- **级别**：L2
+- **测试**：`tests/acceptance.test.js:144`
+
+#### AC-7.2　评价一单一评
+
+- **类型**：边界
+- **Given**：买家有一笔 `completed` 订单 `orderA`，`reviews` 表中无该 `order_id` 的记录；买家已登录
+- **When**：提交 `POST /api/orders/<orderA>/review`（`rating=5`、`content` 不少于 2 字、`tags` 为 4 个、每个不超过 12 字），随后用同一订单再次提交评价
+- **Then**：首次返回 201 且 `review.rating=5`、标签数 ≤4；`GET /api/sellers/<sellerId>` 与 `GET /api/books/<bookId>` 能读到该评价/评分；第二次返回 409 且消息含"已经评价"；该订单 `reviews` 记录数仍为 1；评分越界（0 或 6）返回 400
 - **级别**：L3
-- **测试**：`tests/listing-cancel-lifecycle.test.ts:128`
+- **测试**：`tests/acceptance.test.js:158`
+
+#### AC-7.3　售后同意后订单退款并回补库存
+
+- **类型**：正常
+- **Given**：买家有一笔 `completed` 订单，对应图书 `book1` 库存为 0 且 `status=sold`；买家已登录
+- **When**：提交 `POST /api/orders/<orderA>/after-sales`（`type=return_refund`、`reason=品相与描述不符`、`description` 不超过 300 字），再由卖家 `POST /api/after-sales/<id>/resolve`（`action=approve`）
+- **Then**：申请返回 201 且 `afterSale.status=pending`；卖家拒绝时售后变 `rejected`、订单仍 `completed`，且同一订单可再次申请；卖家同意返回 200 且售后 `approved`、订单 `status=refunded`、`refundedAt` 非空；`book1` `stock` 由 0 回补为 2 且 `status` 回到 `on_sale`，并重新出现在 `GET /api/books?q=<书名>` 结果中；已退款订单再申请售后返回 400/409
+- **级别**：L3
+- **测试**：`tests/acceptance.test.js:168`
 
 ### A2 本轮不做什么
 
 | 砍掉的 | 谁的什么需求这轮没被满足 |
 |---|---|
-| 重新上架/恢复已下架商品 | PRD 角色矩阵与 §3 明确“本版无上架恢复”，管理员下架后只能线下处理 |
-| 拒绝取消已售出/已下架商品的额外错误码区分 | 统一由状态规则返回 `INVALID_STATE`，不再细分子码 |
-| 真实跨组互验签字与教师现场抽验签字 | 由课程现场完成，文档留待签栏，不伪造签字 |
-| 多进程/多实例并发预约验证 | 第 3 轮已登记为技术债，本轮用文件库重启验证持久化，不做多实例锁竞争 |
+| AC-9.2 取消未付款订单并回补库存 | 买家未付款时不能再取消，只能继续支付或由系统保留待付款；不排课程验收（计划 §3） |
+| AC-8.2 下架/重上架、AC-10.2 卖家评分聚合、AC-11.2 改密踢会话 | 平台已有实现，按计划不排课程验收，本轮不出证据 |
+| 平台仲裁、强制退款、真实资金流转 | PRD 明确非目标：售后只由卖家同意/拒绝，演示环境退款不改真实余额 |
+| 物流轨迹查询 | 非目标：只记录卖家手填的物流公司与运单号 |
 
 ### A2b 新增场景申请（默认留空）
 
 | 想补的情况 | 为什么 PRD 当时没想到 | 建议编号 | 学生确认（是/否） |
 |---|---|---|---|
-| 无 | 取消、下架阻断、重启持久化三条覆盖本轮收口风险；第 4 轮残余守卫以非 AC 回归用例覆盖，不扩编号 | — | — |
+| 无 | 履约主路径、一单一评、售后回补均已由三条 AC 覆盖；未发现需新增编号的情况 | — | — |
 
 ### A3 反向验证（变异）
 
-- 把 `src/domain/rules.ts` 的 `canCancel` 中 `listing.status !== 'reserved'` 的 `!==` 改成 `===`，AC-5.1 应变异红（在售商品被当作可取消或已预约不可取消）。
-- 把 `canCancel` 中 `actorId !== listing.sellerId && actorId !== listing.buyerId` 的 `&&` 改成 `||`，单元测试“无关学生不能取消”应红（越权取消边界）。
-- 把 `src/use-cases/cancel-listing.ts` 条件更新里恢复 `buyerId: null` 删掉（或漏清 `reservedAt`），AC-5.1 的 `buyerId=null`/`reservedAt=null` 断言应变异红。
-- 把 `src/use-cases/confirm-listing.ts` 中 `canConfirm` 的状态判断移除，AC-5.2 应变异红（已下架商品被确认成已售出）。
+- 把 `server/routes/trade.js:527` 的 `if (order.status !== 'shipped') throw ...` 删掉，未发货也能确认收货，**AC-7.1 应变异红**（`tests/acceptance.test.js:151` 断言 `未发货订单确认收货 → 400`）。
+- 把 `server/routes/trade.js:551` 的 `if (get('SELECT id FROM reviews WHERE order_id = ?', [id])) throw ...` 删掉，同一订单可重复评价，**AC-7.2 应变异红**（`tests/acceptance.test.js:164` 断言 `重复评价 → 409`）。
+- 把 `server/routes/trade.js:667` 的 `restoreOrderStock(order.id, now)` 删掉，退款后库存不回补，**AC-7.3 应变异红**（`tests/acceptance.test.js:175` 断言 `退款后 book1 库存回补 2 且恢复 on_sale`、`tests/acceptance.test.js:176` 断言 `退款回补后重新可被搜索到`）。
+- 把 `server/routes/trade.js:471` 的 `status = CASE WHEN status = 'sold' THEN 'on_sale' ELSE status END` 改成 `status = status`，库存回补了但书仍为 `sold`，**AC-7.3 应变异红**（`tests/acceptance.test.js:176` 断言 `退款回补后重新可被搜索到`）。
 
 ---
 
-## B · 学生审核
+## B · 学生审核（AI 不许填这一区）
 
-### B1 逐条批注
+### B1 逐条批注（改过的写段式，没改的写一行）
 
-#### B-AC-5.1　预约取消后重新可售
-
-- **判断**：改
-- **我改了什么**：把“取消成功”细化为取消响应与查询结果都 `buyerId=null`、`buyerName=null`、`reservedAt=null`；补匿名列表 `total=1` 与“周宁重新预约后 `buyerId=3`、`reservedAt` 非空”。
-- **为什么**：取消最容易只改状态漏清买家/时间，若不清，后续预约条件只认状态仍会成功但记录里残留旧买家；必须同时证明数据清干净且重新可售。
-
-#### B-AC-5.2　管理员下架已预约闲置后原买家确认被拒
+#### B-AC-7.1　卖家发货与买家确认收货
 
 - **判断**：改
-- **我改了什么**：补上“下架后 `buyerId=2` 保留作为记录痕迹”“确认被拒为 409 `INVALID_STATE`（不是 403 `NOT_BUYER`，因为买家身份仍对，状态不允许）”“`soldAt=null` 且匿名列表 `total=0`”。
-- **为什么**：下架已预约商品不能让原买家凭原身份把状态改成已售出；要区分“身份不对”和“状态不允许”两个错误语义，并证明没有写入成交时间。
+- **我改了什么**：Then 增加四条拒绝路径："非本单卖家发货 403、买家自己发货 403、未发货就确认 400、重复发货 400"
+- **为什么**：PRD §4.2 明确写了"越权发货/确认收货""重复发货""未发货确认"都要被拒；AI 初稿只写了正常两步，状态机越级和越权会被漏掉
 
-#### B-AC-5.3　发布到成交全流程跨重启保持
+#### B-AC-7.3　售后同意后订单退款并回补库存
 
 - **判断**：改
-- **我改了什么**：把流程固化成“发布→按关键词检索→预约→确认→关闭→用同一临时文件库重启→再查”，并要求 `soldAt` 与重启前一致、匿名列表 `total=0`，且用 `finally` 清理临时目录。
-- **为什么**：内存库测试无法证明持久化；重启后只断言状态不够，必须断言买家与成交时间不丢、公开列表仍不可见，且不能残留脏数据文件。
+- **我改了什么**：把 Given 从"已完成订单"加严为"已完成订单且对应图书库存为 0、状态为已售出"；Then 增加"卖家拒绝后订单仍 `completed` 且可再次申请""已退款订单再申请被拒"
+- **为什么**：如果书还有库存、还是 `on_sale`，回补断言（`stock` 变多、状态回到 `on_sale`）根本看不出区别；只有从"售罄且售出"回补到"有库存且在售"才能验证回补逻辑与状态回退都生效
+
+- B-AC-7.2 已核对，无改动（11:15）
 
 ### B2 本轮我的判断
 
-- **AI 最可能脑补的一处是**：取消预约写成“只把 status 改回 available 并清 buyerId”，漏清 `reservedAt`（或反过来只清买家不改状态）；另一种是“任何登录学生都能取消别人的预约”。本轮要求 `canCancel` 仅允许卖家或当前买家，且条件更新同时清空 `buyerId` 与 `reservedAt`。
-- **我特意加严的一条是**：AC-5.2 断言 `buyerId=2` 仍保留且 `soldAt=null`，并在单元层区分“身份不对（NOT_PARTY）”“状态不对（INVALID_STATE）”；同时 AC-5.3 要求重启后 `soldAt` 字符串与重启前完全一致。
-- **反盖章说明**：三条 A1 均记录改动，非全无改动；审批前核对学生 ID（1 林晓、2 陈野、3 周宁）与管理员 ID=4 与 `src/infra/seed.ts` 一致；文件库路径使用系统临时目录，不污染仓库。
+- **AI 最可能脑补的一处是**：在售后同意时"顺手把买家星级一起清掉"或"自动写一条 5 星好评"，以及给订单加 PRD 没有的 `refund_amount` 字段。A1 只要求 `status=refunded` 与 `refundedAt`，不涉及金额字段与评价联动，评价仍由买家单独提交。
+- **我特意加严的一条是**：AC-7.3 要求"卖家拒绝"与"卖家同意"两条分支在同一轮都跑，且同意路径必须验证"书重新能被搜索到"；本以为回补只看 `stock` 数字，实际发现只回补库存不改状态的话，书仍是 `sold`，列表永远搜不到，所以把 Then 从 `stock=2` 改成"`stock=2` 且 `on_sale` 且搜索结果包含该书"。
 
 **本轮新增实体 / 字段核对**：
 
 | 新增的实体类 / 字段 | 被哪条 `AC-n.m` 逼出来 | 唯一约束用什么装饰器 / 删除关联 | 谁可改 |
 |---|---|---|---|
-| 无新增实体/字段（复用 Listing.status / buyerId / reservedAt / soldAt / removedAt，第 1 轮已建） | AC-5.1 需清空 buyerId/reservedAt；AC-5.2 需确认被下架状态拦截；AC-5.3 需文件库持久化 | 取消用条件更新 `WHERE id=? AND status='reserved'`，同时把 `buyerId`、`reservedAt` 置 NULL；确认用 `WHERE id=? AND status='reserved' AND buyerId=?`；无物理删除 | 取消仅 `cancelListing` 用例在 `reserved` 状态写回 `available`；确认/下架仍只由第 4 轮两个用例写入；实体无新增列，无需迁移 |
+| Review：id、order_id、book_id、seller_id、buyer_id、rating、content、tags、created_at | AC-7.2（一单一评、评分 1–5、标签最多 4 个、展示在详情与书摊） | `order_id UNIQUE`（`reviews` 建表 `order_id INTEGER NOT NULL UNIQUE`，与 `:551` 的先查后插双保险）；无删除接口 | 仅该订单买家可创建；创建后不可改 |
+| AfterSale：id、order_id、book_id、buyer_id、seller_id、type、reason、description、status(pending/approved/rejected)、reply、created_at、resolved_at | AC-7.3（申请→待处理；卖家拒绝/同意；同意后退款并回补库存） | 外键 `order_id`；"同一订单不可同时存在 pending/approved"由 `trade.js` 申请前查询保证（非数据库唯一约束，属已知实现弱点，见 `docs/defense/code-map.md`） | 买家申请；仅该订单卖家 `resolve` |
+| Order 追加：shipped_at、completed_at、cancelled_at、refunded_at、tracking_company、tracking_no | AC-7.1（发货记物流、确认记完成时间）、AC-7.3（退款记 `refunded_at`） | 无唯一约束；时间统一 `nowIso()` 写 ISO 字符串 | 服务端按状态流转写入，接口不可直接改 |
 
 ### B3 批准
 
+> 这一行**只能由学生在 pi 里输 `/approve` 生成**，AI 自己写出来无效。
+> 校验：批准标记里含 A 区内容的摘要；改了 A 区任何一行，摘要对不上，批准自动失效，需要重新审。
+
 <!-- gate-approval: 由 /approve 命令写入，学生勿手动编辑 -->
 
-<!-- gate-approval v1 h:30256b2f0d94c004 t:2026-12-28 09:14 by:简阳 -->
+---
+
+## 开工前自检（学生做，AI 只读）
+
+- [ ] A1 每个场景都是独立一段、六行齐全（没有又退回表格）
+- [ ] A1 每条 Then 都是机器能判的，没有 L1 混进来
+- [ ] A1 每条都指到了测试文件
+- [ ] A2 每一行都写了“谁的什么需求没被满足”
+- [ ] A3 写了变异方法和预期变红的场景编号
+- [ ] B1 每个 `B-AC-n.m` 都有判断与理由，不是清一色“同意”
+- [ ] B2 写清了 AI 可能脑补的一处
+- [ ] 批准标记存在，且与 A 区内容匹配（改过 A 区就要重新 `/approve`）

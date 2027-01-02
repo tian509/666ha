@@ -1,12 +1,12 @@
 # 验收记录 · 第 5 轮
 
-## 第 5 轮（2026-12-28）
+## 第 5 轮（2026-12-30）
 
 | 验收标准 | 判定条件（抄闸门 A1 一句话） | 负责人 | 证据（测试文件 / 命令输出 / 提交） | 判定 | 验收员 |
 |---|---|---|---|---|---|
-| AC-5.1 | 陈野取消预约返回 200 且 available、buyerId/buyerName/reservedAt 均为 null；all 列表一致、匿名 total=1；周宁再预约 200、buyerId=3、reservedAt 非空 | 简阳 | `tests/listing-cancel-lifecycle.test.ts:80`；`docs/iter-05/evidence.md` §1 红、§2 绿、§4 变异 1–3 红 | 通过 | 陈野（组内交叉） |
-| AC-5.2 | 管理员下架已预约闲置 200、removed、buyerId=2、removedAt 非空；陈野确认 409 `INVALID_STATE`；all 列表仍 removed、buyerId=2、soldAt=null；匿名 total=0 | 陈野 | `tests/listing-cancel-lifecycle.test.ts:105`；`docs/iter-05/evidence.md` §1 waived 说明、§4 变异 4 | 通过（附条件） | 简阳（组内交叉） |
-| AC-5.3 | 文件库应用发布“毕业季折叠台灯”→按 q 检索命中→陈野预约并确认 200 sold→关闭重开同一文件库→all 列表仍 sold、buyerId=2、soldAt 一致，匿名 q 检索 total=0 | 简阳 | `tests/listing-cancel-lifecycle.test.ts:128`；`docs/iter-05/evidence.md` §1 waived 说明、§2 绿 | 通过（附条件） | 陈野（组内交叉） |
+| AC-7.1 | 卖家发货 200 → `shipped` 且带物流信息；买家确认 200 → `completed` 且记完成时间；越权/越级/重复均被拒（403/400） | 简阳 | `tests/acceptance.test.js:144`；`docs/evidence/regress-20261230.log` 节 [13] | 通过 | 唐浩泉 |
+| AC-7.2 | 首次 5 星评价 201 且标签 ≤4，书摊/详情可读到；重复评价 409 且 `reviews` 仍 1 条；评分越界 400 | 简阳 | `tests/acceptance.test.js:158`；变异 M6 使 `重复评价 → 409` 变红 | 通过 | 唐浩泉 |
+| AC-7.3 | 售后申请 201 `pending`；拒绝后订单仍 `completed` 且可再申请；同意后售后 `approved`、订单 `refunded` 且记时间、`book1` 库存回补为 2 并回到 `on_sale` 可被搜到 | 简阳 | `tests/acceptance.test.js:168`；变异 M5 使三条回补断言变红 | 通过 | 唐浩泉 |
 
 ---
 
@@ -14,19 +14,19 @@
 
 | 验收标准 | 为什么未通过 | 属阻断吗 | 处置（修 / 记入 retro 下轮候选） |
 |---|---|---|---|
-| 无 | 3 条 AC 自动断言全部通过；AC-5.2、AC-5.3 无自然红，已在 `evidence.md` §1 以 `red waived` 如实登记并由 `ac-coverage` 列示；`cancel-rules.test.ts` 无自然红导致 W3 提示保留 | — | 豁免原因与变异佐证见 §4；不补造红记录 |
+| 无 | 本轮 3 条 AC 判定均通过，无阻断项 | — | — |
 
 ---
 
 ## 本轮覆盖自检
 
 - [x] 闸门 A 区每条 AC 都出现在本表（3/3）
-- [x] 每条证据指向真实文件 / 命令输出
-- [x] `node tools/ac-coverage.mjs --iter 5` 全过（2 项红证据豁免可见，无硬失败）
-- [x] 负责人列两人都有（简阳 2 条、陈野 1 条）
-- [x] 附带回应用例“管理员下架已售出商品被拒且状态不变”不标 `@ac`，不占业务场景编号
+- [x] 每条的证据指向真实文件 / 命令输出
+- [ ] `node <课程包>/harness/bin/ac-coverage.mjs --iter 5` 全绿（有豁免的写了 ≥6 字理由）
+- [x] 负责人列两人都有（判据岗 简阳 3 条；互验由唐浩泉执行）
 
 ## 教师怎么用
 
-- 本轮抽验单抽到 AC-5.1（分支）；教师可另行指定 AC-5.2：把 `src/domain/rules.ts` 的 `canConfirm` 状态判断改为 `listing.status === 'never-reserved'`，跑 `tests/unit/confirm-remove-rules.test.ts` 会红；接口级 AC-5.2 仍绿是因条件更新兜底，可现场讲解“两道闸”。
-- 本表“通过”仅指 3 条 AC 的自动断言通过；真实跨组互验与教师现场签字见 `peer-review.md` 待签栏。
+- **只看这张表 + 闸门 A 区**：AC 对不上测试、记录写通过但找不到测试文件 → 前置单会标红，答辩现场必问。
+- **未做的计入分母**：空着不填的 AC 不算“跳过”，算“未做”。
+- 判定为“通过”但证据栏空 → 按未通过处理。

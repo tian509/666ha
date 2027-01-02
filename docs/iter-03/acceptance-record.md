@@ -1,12 +1,12 @@
 # 验收记录 · 第 3 轮
 
-## 第 3 轮（2026-12-28）
+## 第 3 轮（2026-12-30）
 
 | 验收标准 | 判定条件（抄闸门 A1 一句话） | 负责人 | 证据（测试文件 / 命令输出 / 提交） | 判定 | 验收员 |
 |---|---|---|---|---|---|
-| AC-3.1 | 陈野预约林晓在售闲置返回 200、reserved、buyerId=2、reservedAt 非空；公开列表 total=0，all 列表可见 | 简阳 | `tests/listing-reserve.test.ts:53`；`docs/iter-03/evidence.md` | 通过 | 陈野（组内交叉） |
-| AC-3.2 | 林晓预约自己商品返回 403 `CANNOT_RESERVE_OWN`，状态仍 available、buyerId=null，公开列表仍可见 | 陈野 | `tests/listing-reserve.test.ts:77`；`docs/iter-03/evidence.md` | 通过 | 简阳（组内交叉） |
-| AC-3.3 | 陈野与周宁并发预约恰为 [200, 409]，冲突码 `LISTING_NOT_AVAILABLE`，库中仅 1 条记录且买家为成功者 | 简阳 | `tests/listing-reserve.test.ts:93`；抽验单 `docs/iter-03/spot-check-2026-12-28-010812-bqxm.md`；变异证据去除条件后 `[200,200]` | 通过 | 陈野（组内交叉） |
+| AC-3.1 | 关键词命中 4 本，叠加“文学小说”分类后 `total=2`、两本同分类、id 不重复；价格排序单调 | 简阳 | `tests/acceptance.test.js:86`；`docs/evidence/regress-20261230.log` 节 [5] | 通过 | 唐浩泉 |
+| AC-3.2 | 关键词“不存在的关键词zzzz”查询返回 200、`total=0`、`items=[]` | 简阳 | `tests/acceptance.test.js:95`；`docs/evidence/regress-20261230.log` 节 [5] `无结果搜索 total=0` | 通过 | 唐浩泉 |
+| AC-4.1 | 加购 2 本后再追加 2 本：第二次 409，购物车数量仍 2、图书库存仍 3 | 简阳 | `tests/acceptance.test.js:101`；变异 M3 使 `累加超库存 → 409` 与 `购物车 2 行，book1 数量 2` 变红 | 通过 | 唐浩泉 |
 
 ---
 
@@ -14,18 +14,19 @@
 
 | 验收标准 | 为什么未通过 | 属阻断吗 | 处置（修 / 记入 retro 下轮候选） |
 |---|---|---|---|
-| 无 | 3 条通过；发现并修复“单进程 Promise.all 不交错导致并发变异未被抓到”的测试弱点，见 `retro.md` | — | 已在 `reserveListing` 条件更新前让出事件循环并用变异证实 |
+| 无 | 本轮 3 条 AC 判定均通过，无阻断项 | — | — |
 
 ---
 
 ## 本轮覆盖自检
 
 - [x] 闸门 A 区每条 AC 都出现在本表（3/3）
-- [x] 每条证据指向真实文件 / 命令输出
-- [x] `node tools/ac-coverage.mjs --iter 3` 全绿（无豁免）
-- [x] 负责人列两人都有（简阳 2 条、陈野 1 条）
+- [x] 每条的证据指向真实文件 / 命令输出
+- [ ] `node <课程包>/harness/bin/ac-coverage.mjs --iter 3` 全绿（有豁免的写了 ≥6 字理由）
+- [x] 负责人列两人都有（判据岗 简阳 3 条；互验由唐浩泉执行）
 
 ## 教师怎么用
 
-- 本轮抽验单抽到 AC-3.2（异常）；教师可另行指定 AC-3.3：改 `src/use-cases/reserve-listing.ts:25` 删除 `status: 'available'` 后跑 `tests/listing-reserve.test.ts`，应看到 `[200, 200]` 红；还原后绿。
-- 本表“通过”仅指 3 条 AC 的自动断言通过；真实跨组互验与教师现场签字见 `peer-review.md` 待签栏。
+- **只看这张表 + 闸门 A 区**：AC 对不上测试、记录写通过但找不到测试文件 → 前置单会标红，答辩现场必问。
+- **未做的计入分母**：空着不填的 AC 不算“跳过”，算“未做”。
+- 判定为“通过”但证据栏空 → 按未通过处理。

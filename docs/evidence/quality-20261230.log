@@ -1,0 +1,127 @@
+# 质量门禁运行记录（2026-12-30）
+
+## plan-check.mjs --root <仓库>
+PRD ↔ 整体迭代计划 一致性核对
+  PRD：docs\需求文档.md
+  计划：docs\整体迭代计划.md
+
+  PRD 共 23 条场景（11 个故事），其中"必须" 7 条
+  计划排了 15 条，§3 砍了 8 条
+    迭代 1（半天 2）：3 条 AC-1.1、AC-1.2、AC-1.3
+    迭代 2（半天 3）：3 条 AC-2.1、AC-2.2、AC-2.3
+    迭代 3（半天 5）：3 条 AC-3.1、AC-3.2、AC-4.1
+    迭代 4（半天 6）：3 条 AC-5.1、AC-5.2、AC-6.1
+    迭代 5（半天 7）：3 条 AC-7.1、AC-7.2、AC-7.3
+
+✅ 通过：计划与 PRD 一致
+
+## ac-coverage.mjs --iter 1 --root <仓库>
+第 1 轮 · AC 覆盖检查
+AC        验收测试                                    结果
+──────────────────────────────────────────────────────────────────
+AC-1.1    tests/acceptance.test.js                ✓
+AC-1.2    tests/acceptance.test.js                ✓
+AC-1.3    tests/acceptance.test.js                ✓
+
+⚠ 豁免（可见，教师判）：
+  - AC-1.1 红证据 → 既有实现回溯验收，实现前失败输出未留存
+  - AC-1.2 红证据 → 既有实现回溯验收，实现前失败输出未留存
+  - AC-1.3 红证据 → 既有实现回溯验收，实现前失败输出未留存
+
+✗ C0 第 1 轮未批准：学生尚未批准（没有 gate-approval 行）——没签字不许写代码和测试
+
+1 个硬问题。修完再跑一次。
+
+## ac-coverage.mjs --iter 2 --root <仓库>
+第 2 轮 · AC 覆盖检查
+AC        验收测试                                    结果
+──────────────────────────────────────────────────────────────────
+AC-2.1    tests/acceptance.test.js                ✓
+AC-2.2    tests/acceptance.test.js                ✓
+AC-2.3    tests/acceptance.test.js                ✓
+
+⚠ 豁免（可见，教师判）：
+  - AC-2.1 红证据 → 既有实现回溯验收，实现前失败输出未留存
+  - AC-2.2 红证据 → 既有实现回溯验收，实现前失败输出未留存
+  - AC-2.3 红证据 → 既有实现回溯验收，实现前失败输出未留存
+
+✗ C0 第 2 轮未批准：学生尚未批准（没有 gate-approval 行）——没签字不许写代码和测试
+
+1 个硬问题。修完再跑一次。
+
+## ac-coverage.mjs --iter 3 --root <仓库>
+第 3 轮 · AC 覆盖检查
+AC        验收测试                                    结果
+──────────────────────────────────────────────────────────────────
+AC-3.1    tests/acceptance.test.js                ✓
+AC-3.2    tests/acceptance.test.js                ✓
+AC-4.1    tests/acceptance.test.js                ✓
+
+⚠ 豁免（可见，教师判）：
+  - AC-3.1 红证据 → 既有实现回溯验收，实现前失败输出未留存
+  - AC-3.2 红证据 → 既有实现回溯验收，实现前失败输出未留存
+  - AC-4.1 红证据 → 既有实现回溯验收，实现前失败输出未留存
+
+✗ C0 第 3 轮未批准：学生尚未批准（没有 gate-approval 行）——没签字不许写代码和测试
+
+1 个硬问题。修完再跑一次。
+
+## ac-coverage.mjs --iter 4 --root <仓库>
+第 4 轮 · AC 覆盖检查
+AC        验收测试                                    结果
+──────────────────────────────────────────────────────────────────
+AC-5.1    tests/acceptance.test.js                ✓
+AC-5.2    tests/acceptance.test.js                ✓
+AC-6.1    tests/acceptance.test.js                ✓
+
+⚠ 豁免（可见，教师判）：
+  - AC-5.1 红证据 → 既有实现回溯验收，实现前失败输出未留存
+  - AC-5.2 红证据 → 既有实现回溯验收，实现前失败输出未留存
+  - AC-6.1 红证据 → 既有实现回溯验收，实现前失败输出未留存
+
+✗ C0 第 4 轮未批准：学生尚未批准（没有 gate-approval 行）——没签字不许写代码和测试
+
+1 个硬问题。修完再跑一次。
+
+## ac-coverage.mjs --iter 5 --root <仓库>
+第 5 轮 · AC 覆盖检查
+AC        验收测试                                    结果
+──────────────────────────────────────────────────────────────────
+AC-7.1    tests/acceptance.test.js                ✓
+AC-7.2    tests/acceptance.test.js                ✓
+AC-7.3    tests/acceptance.test.js                ✓
+
+⚠ 豁免（可见，教师判）：
+  - AC-7.1 红证据 → 既有实现回溯验收，实现前失败输出未留存
+  - AC-7.2 红证据 → 既有实现回溯验收，实现前失败输出未留存
+  - AC-7.3 红证据 → 既有实现回溯验收，实现前失败输出未留存
+
+✗ C0 第 5 轮未批准：学生尚未批准（没有 gate-approval 行）——没签字不许写代码和测试
+
+1 个硬问题。修完再跑一次。
+
+## gate-check.mjs --root <仓库>
+开工闸门核验（CI 兜底）
+| 迭代 | 状态 | 批准人 | 时间 |
+|---|---|---|---|
+| 1 | 未签字 | — | — |
+| 2 | 未签字 | — | — |
+| 3 | 未签字 | — | — |
+| 4 | 未签字 | — | — |
+| 5 | 未签字 | — | — |
+
+src/ 实质代码：有　有效批准：无
+
+❌ 未通过：
+  - R2 src/ 已有实质代码，但没有任何一轮闸门获得批准——AI 起草 GWT 后必须由学生签字才能开工（pi: /approve N；其他 agent: node tools/approve.mjs N --by 你的名字）
+
+
+## defense-prep.mjs --group 03 --root <仓库>
+材料：标准 15 · 有测试 15 · 记录 7 · 自述 2 · 盘问 有
+矛盾 0 处（高风险 0）
+已生成：D:\算法设计与分析实验报告总\2026-12-28-21-16-10\docs\defense\group-03-packet.md
+iter 1 ok=true events=5 brokenAt=null
+iter 2 ok=true events=3 brokenAt=null
+iter 3 ok=true events=3 brokenAt=null
+iter 4 ok=true events=3 brokenAt=null
+iter 5 ok=true events=4 brokenAt=null

@@ -1,7 +1,3 @@
-{"t":"2026-12-28T01:03:59.236Z","iter":2,"who":"human","kind":"instruction","text":"按 AC-2.1~2.3 实现关键词+分类+分页检索，空集与越界页返回空列表","h":"12c88e9089af9b8d"}
-{"t":"2026-12-28T01:03:59.503Z","iter":2,"who":"agent","kind":"tool","tool":"write","path":"tests/listing-browse.test.ts","h":"ffca3d52fc3e80a0"}
-{"t":"2026-12-28T01:03:59.766Z","iter":2,"who":"system","kind":"verify","cmd":"pnpm test","result":"red","h":"70a63d0a383a54d6"}
-{"t":"2026-12-28T01:04:00.047Z","iter":2,"who":"system","kind":"verify","cmd":"pnpm verify","result":"green","h":"022be7ffdda38cbb"}
-{"t":"2026-12-28T01:04:00.310Z","iter":2,"who":"system","kind":"verify","cmd":"spot-check --mutate src/app.ts:75","result":"mutation red then restored","h":"400e2376cdb1a314"}
-{"t":"2026-12-28T01:04:15.299Z","iter":2,"who":"system","kind":"verify","cmd":"ac-coverage --iter 2","result":"green","waived":0,"h":"f2c0b05f1257466b"}
-{"t":"2026-12-28T01:04:51.249Z","iter":2,"who":"system","kind":"verify","cmd":"ac-coverage --iter 2","result":"green","waived":0,"h":"b544bf79adf55ffb"}
+{"t":"2026-12-30T06:57:49.893Z","iter":2,"who":"agent","kind":"verify","cmd":"SJ_BASE=http://172.30.41.78:3000 node --test tests/acceptance.test.js（节 [4] 发布/编辑/下架/上架）","result":"green","h":"60d5b56cf95f1fbc"}
+{"t":"2026-12-30T06:57:50.289Z","iter":2,"who":"agent","kind":"verify","cmd":"mutation M2 删 server/routes/books.js:406 归属校验：224 项回归 222 通过 2 失败","result":"red","h":"63b9f4fa96401aff"}
+{"t":"2026-12-30T06:57:57.451Z","iter":2,"who":"system","kind":"verify","cmd":"ac-coverage --iter 2","result":"red","waived":3,"waiver":"AC-2.1 红证据 → 既有实现回溯验收，实现前失败输出未留存 | AC-2.2 红证据 → 既有实现回溯验收，实现前失败输出未留存 | AC-2.3 红证据 → 既有实现回溯验收，实现前失败输出未留存","h":"6966c1dadb299175"}

@@ -1,7 +1,7 @@
 # retro.md · 第 1 轮复盘
 
-## 第 1 轮（2026-12-28）
+## 第 1 轮（2026-12-30）
 
-- **卡在哪 / 怎么解**：Zod 只把 `price` 的值换算成分，字段名仍是 `price`，入口读 `priceCents` 得到 `undefined`，插入触发 `NOT NULL constraint failed: listings.priceCents`。解法：在 `createListingSchema` 对象级 `transform` 把 `price` 重命名为 `priceCents`，入口直接吃解析结果。（证据：`src/domain/schemas.ts:18`、`docs/iter-01/evidence.md` §3）
-- **代价**：本轮砍掉检索筛选、分页与预约，只做发布、校验、配额；不砍的话半天内无法把真实红→绿和变异走完，会留下未验证的路由。
-- **下轮候选**：把 `GET /api/listings` 从“返回全部在售”升级为关键词 + 分类 + 分页查询，并补空集与末页边界。（已写入 `docs/整体迭代计划.md` 第 2 轮）
+- **卡在哪 / 怎么解**：权限闸门与字段校验的先后顺序打架——`requireSeller` 挂在路由最前（`server/helpers.js:79–82`），未开通书摊的买家发一个字段不全的请求拿到的是 403 而不是 400，导致"未开通书摊被拒"这条判据必须用**不完整请求体**来测（`tests/acceptance.mjs:70`）；解法是把 AC-1.2 固定为"403 优先、库中无新增"，字段校验的完整性交给 AC-2.2 单独覆盖，不在同一条判据里混两件事。（证据：`server/helpers.js:81`、`server/routes/books.js:345`、`docs/iter-01/peer-review.md` 对抗条目）
+- **代价**：本轮只做账号/会话/权限，砍掉"卖家注册后直接发布"的完整路径；不砍的话 AC-1.1 要同时验注册与发布两条链路，半天做不完，且会把 AC-2.2 的 6 条字段校验提前拖进第 1 轮。
+- **下轮候选**：把"开通书摊 + 发布 + 非法字段 + 越权编辑"打包成第 2 轮纵切片（已写入 `docs/整体迭代计划.md` 迭代 2）。

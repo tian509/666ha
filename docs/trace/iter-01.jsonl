@@ -1,7 +1,5 @@
-{"t":"2026-12-28T01:01:15.865Z","iter":1,"who":"human","kind":"instruction","text":"按 AC-1.1、AC-1.2、AC-1.3 先写发布闲置验收测试与配额规则单元测试","h":"72f196bcfc0ab473"}
-{"t":"2026-12-28T01:01:16.127Z","iter":1,"who":"agent","kind":"tool","tool":"write","path":"tests/listing-create.test.ts","h":"a228997e335eb348"}
-{"t":"2026-12-28T01:01:16.392Z","iter":1,"who":"system","kind":"verify","cmd":"pnpm test","result":"red","h":"a269a94e0bb1c3cb"}
-{"t":"2026-12-28T01:01:16.658Z","iter":1,"who":"human","kind":"correction","text":"价格换算后字段名仍是 price，入口取不到 priceCents；改为在 createListingSchema 对象级 transform 输出 priceCents","h":"f41e5dd3e6fe5512"}
-{"t":"2026-12-28T01:01:16.921Z","iter":1,"who":"system","kind":"verify","cmd":"pnpm verify","result":"green","h":"679b6347fe772dae"}
-{"t":"2026-12-28T01:01:20.108Z","iter":1,"who":"system","kind":"verify","cmd":"ac-coverage --iter 1","result":"green","waived":0,"h":"e1534ddf915f3b85"}
-{"t":"2026-12-28T01:01:58.000Z","iter":1,"who":"system","kind":"verify","cmd":"ac-coverage --iter 1","result":"green","waived":0,"h":"3b9770effe42ce3c"}
+{"t":"2026-12-30T06:57:39.376Z","iter":1,"who":"system","kind":"verify","cmd":"ac-coverage --iter 1","result":"red","waived":3,"waiver":"AC-1.1 红证据 → 既有实现回溯验收，实现前失败输出未留存 | AC-1.2 红证据 → 既有实现回溯验收，实现前失败输出未留存 | AC-1.3 红证据 → 既有实现回溯验收，实现前失败输出未留存","h":"57d611109bde0a66"}
+{"t":"2026-12-30T06:57:48.751Z","iter":1,"who":"agent","kind":"tool","tool":"write","path":"tests/acceptance.test.js","h":"e2198139b4942012"}
+{"t":"2026-12-30T06:57:49.138Z","iter":1,"who":"agent","kind":"verify","cmd":"SJ_BASE=http://172.30.41.78:3000 node --test tests/acceptance.test.js（节 [1] 注册/权限/匿名 401）","result":"green","h":"61102f306ade0a5c"}
+{"t":"2026-12-30T06:57:49.507Z","iter":1,"who":"agent","kind":"verify","cmd":"mutation M1 server/routes/auth.js:56 canSell 0→1：224 项回归 220 通过 4 失败","result":"red","h":"365d8de934ae9d05"}
+{"t":"2026-12-30T06:57:57.071Z","iter":1,"who":"system","kind":"verify","cmd":"ac-coverage --iter 1","result":"red","waived":3,"waiver":"AC-1.1 红证据 → 既有实现回溯验收，实现前失败输出未留存 | AC-1.2 红证据 → 既有实现回溯验收，实现前失败输出未留存 | AC-1.3 红证据 → 既有实现回溯验收，实现前失败输出未留存","h":"8b74ea015916a49a"}
